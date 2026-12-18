@@ -42,6 +42,7 @@
                 </StackPanel>
                 <StackPanel Grid.Column="1">
                     <DockPanel Margin="0,0,0,6">
+                        <Button DockPanel.Dock="Right" Content="Check Updates" Command="{Binding CheckForUpdatesCommand}" Padding="8,2" Margin="4,0,0,0" />
                         <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshAllCommand}" Padding="8,2" />
                         <TextBlock Text="Configuration &amp; Storage" FontWeight="SemiBold" FontSize="14" />
                     </DockPanel>

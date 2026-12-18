@@ -101,6 +101,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IDownloadManager, DownloadService>();
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<IWindowService, WindowService>();
+        services.AddSingleton<IUpdateCheckService, UpdateCheckService>();
         var defaultsPath = Path.Combine(AppContext.BaseDirectory, "appsettings.defaults.json");
         var defaults = LightbringerDefaults.LoadFromJsonFile(defaultsPath);
         services.AddSingleton(defaults);
