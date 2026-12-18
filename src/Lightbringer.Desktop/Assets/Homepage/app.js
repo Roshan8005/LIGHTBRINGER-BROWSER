@@ -35,16 +35,33 @@
       body: "Real-time collaboration and messaging hubs designed to work seamlessly across workspaces and split-screen panes."
     },
     opportunities: {
-      title: "Opportunities",
-      body: "Discover open-source bounties, engineering collaborations, grants, and global learning initiatives."
+      title: "Opportunities — Planned Future Ecosystem",
+      html: `
+        <p>Discover open-source bounties, engineering collaborations, grants, and future opt-in participation:</p>
+        <ul class="vision-list">
+          <li><strong>Optional Ad Rewards &amp; 10 Daily Tasks:</strong> A planned opt-in rewards program where users can choose to watch sponsored ads and complete up to 10 daily tasks (curated from the Lightbringer Control Center Admin Panel) to earn <strong>LBG points</strong>.</li>
+          <li><strong>Flexible Withdrawal Options (Planned):</strong> Future goal to let eligible users redeem or withdraw earned value via UPI, bank transfer, vouchers, coupon codes, and other supported methods.</li>
+        </ul>
+        <div class="vision-disclaimer"><em>These rewards, daily tasks, LBG network, and withdrawal features are part of our planned future roadmap and are not active in Lightbringer Browser v1.0.0. All ad/reward participation will be strictly opt-in, and no income or token value is promised or guaranteed.</em></div>
+      `
     },
     digital: {
       title: "Digital World",
       body: "An open ecosystem of local-first tools, developer hubs, and community-driven web platforms."
     },
     vision: {
-      title: "Our Vision — Lightbringer Global",
-      body: "Built by Roshan Kumar Sah under Apache-2.0, Lightbringer Browser puts speed, strict profile isolation, and local-first privacy first. Together, let's create a greater digital tomorrow."
+      title: "Our Vision — LIGHTBRINGER GLOBAL",
+      html: `
+        <p>Built by Roshan Kumar Sah under Apache-2.0, Lightbringer Browser is the foundation of the <strong>LIGHTBRINGER GLOBAL</strong> digital ecosystem:</p>
+        <ul class="vision-list">
+          <li><strong>Global Connection:</strong> Bringing people together worldwide through Lightbringer Browser to learn, collaborate, and discover opportunities.</li>
+          <li><strong>Optional Ad Rewards &amp; 10 Daily Tasks:</strong> A planned opt-in rewards program where users can choose to watch sponsored ads and complete up to 10 daily tasks (curated and published from the Lightbringer Control Center Admin Panel) to earn <strong>LBG points</strong>.</li>
+          <li><strong>Future LBG Network:</strong> Long-term vision to build and connect an <strong>LBG (Lightbringer Global) digital/crypto network</strong> for points and ecosystem utility.</li>
+          <li><strong>Flexible Withdrawal Options (Planned):</strong> Future goal to let eligible users redeem or withdraw earned value via UPI, bank transfer, vouchers, coupon codes, and other supported methods.</li>
+          <li><strong>Admin-Managed Tasks:</strong> Tasks and reward rules will be managed transparently from the Lightbringer Control Center (Admin Panel) in a future phase.</li>
+        </ul>
+        <div class="vision-disclaimer"><em>These rewards, daily tasks, LBG network, and withdrawal features are part of our planned future roadmap and are not active in Lightbringer Browser v1.0.0. All ad/reward participation will be strictly opt-in, and no income or token value is promised or guaranteed.</em></div>
+      `
     },
     prefs: {
       title: "Homepage Preferences",
@@ -164,7 +181,12 @@
   function openInfoModal(key) {
     const info = ECO_INFO[key] || ECO_INFO.vision;
     document.getElementById("infoModalTitle").textContent = info.title;
-    document.getElementById("infoModalBody").textContent = info.body;
+    const bodyEl = document.getElementById("infoModalBody");
+    if (info.html) {
+      bodyEl.innerHTML = info.html;
+    } else {
+      bodyEl.textContent = info.body || "";
+    }
     document.getElementById("infoModal").classList.remove("hidden");
   }
 

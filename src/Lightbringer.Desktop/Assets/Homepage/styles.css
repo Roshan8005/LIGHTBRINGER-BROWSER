@@ -519,11 +519,42 @@ html, body {
 .modal-card {
   width: 100%;
   max-width: 400px;
+  max-height: 86vh;
+  overflow-y: auto;
   background: #0d1a33;
   border: 1px solid var(--border-bright);
   border-radius: 14px;
   padding: 20px;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+}
+
+.modal-card.modal-wide {
+  max-width: 580px;
+}
+
+.vision-list {
+  margin: 10px 0 14px;
+  padding-left: 18px;
+}
+
+.vision-list li {
+  margin-bottom: 8px;
+  color: #cbd5e1;
+  font-size: 13px;
+}
+
+.vision-list strong {
+  color: #f8fafc;
+}
+
+.vision-disclaimer {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .modal-card h3 {
