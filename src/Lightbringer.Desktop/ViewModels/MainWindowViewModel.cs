@@ -18,7 +18,8 @@ public enum SideDrawerKind
     Bookmarks = 1,
     History = 2,
     Downloads = 3,
-    Profiles = 4
+    Profiles = 4,
+    Permissions = 5
 }
 
 /// <summary>
@@ -38,6 +39,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IDownloadManager _downloadManager;
     private readonly IDialogService _dialogService;
     private readonly IProfileService _profileService;
+    private readonly IPermissionService _permissionService;
+    private readonly IClearBrowsingDataService _clearBrowsingDataService;
     private CancellationTokenSource? _snapshotDebounceCts;
     private bool _isInitialized;
     private bool _isClosing;
@@ -54,7 +57,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IHistoryService historyService,
         IDownloadManager downloadManager,
         IDialogService dialogService,
-        IProfileService profileService)
+        IProfileService profileService,
+        IPermissionService permissionService,
+        IClearBrowsingDataService clearBrowsingDataService)
     {
         _tabManager = tabManager;
         _engineFactory = engineFactory;
@@ -68,6 +73,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _downloadManager = downloadManager;
         _dialogService = dialogService;
         _profileService = profileService;
+        _permissionService = permissionService;
+        _clearBrowsingDataService = clearBrowsingDataService;
 
         foreach (var preset in _searchEngineService.GetBuiltInPresets())
         {
@@ -83,6 +90,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<HistoryEntryEntity> HistoryEntries { get; } = new();
     public ObservableCollection<DownloadItemViewModel> Downloads { get; } = new();
     public ObservableCollection<ProfileEntity> Profiles { get; } = new();
+    public ObservableCollection<PermissionEntity> Permissions { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HeaderBackground))]
+    [NotifyPropertyChangedFor(nameof(TabStripBackground))]
+    private bool _isPrivateMode;
+
+    public string? PrivateTempFolder { get; private set; }
+    public string HeaderBackground => IsPrivateMode ? "#1e1b4b" : "#1e293b";
+    public string TabStripBackground => IsPrivateMode ? "#17153b" : "#0b1220";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ActiveProfileName))]
@@ -128,6 +145,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsHistoryDrawerVisible))]
     [NotifyPropertyChangedFor(nameof(IsDownloadsDrawerVisible))]
     [NotifyPropertyChangedFor(nameof(IsProfilesDrawerVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPermissionsDrawerVisible))]
     private SideDrawerKind _activeDrawer = SideDrawerKind.None;
 
     [ObservableProperty]
@@ -156,6 +174,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool IsHistoryDrawerVisible => ActiveDrawer == SideDrawerKind.History;
     public bool IsDownloadsDrawerVisible => ActiveDrawer == SideDrawerKind.Downloads;
     public bool IsProfilesDrawerVisible => ActiveDrawer == SideDrawerKind.Profiles;
+    public bool IsPermissionsDrawerVisible => ActiveDrawer == SideDrawerKind.Permissions;
 
     public string ActiveProfileId => ActiveProfile?.Id ?? "default";
     private string ActiveWorkspaceId => ActiveProfileId == "default" ? "default-ws" : $"ws-{ActiveProfileId}";
@@ -174,7 +193,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     partial void OnBookmarkSearchQueryChanged(string value) => _ = RefreshBookmarksAsync();
     partial void OnHistorySearchQueryChanged(string value) => _ = RefreshHistoryAsync();
 
-    public async Task InitializeAsync(Uri? initialUri = null, string? profileId = null, CancellationToken ct = default)
+    public async Task InitializeAsync(Uri? initialUri = null, string? profileId = null, bool isPrivate = false, CancellationToken ct = default)
     {
         if (_isInitialized)
         {
@@ -182,6 +201,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         _isInitialized = true;
+        IsPrivateMode = isPrivate;
+
+        if (isPrivate)
+        {
+            PrivateTempFolder = _paths.CreatePrivateTempFolder();
+            await CreateAndActivateTabAsync(initialUri, ct);
+            return;
+        }
+
         var defaultProfile = await _profileService.EnsureDefaultProfileAsync(ct);
         await RefreshProfilesListAsync(ct);
 
@@ -351,6 +379,55 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void NewWindow() => _windowService.OpenNewWindow(profileId: ActiveProfileId);
+
+    [RelayCommand]
+    private void NewPrivateWindow() => _windowService.OpenPrivateWindow();
+
+    [RelayCommand]
+    private async Task TogglePermissionsPanelAsync()
+    {
+        ActiveDrawer = ActiveDrawer == SideDrawerKind.Permissions ? SideDrawerKind.None : SideDrawerKind.Permissions;
+        if (IsPermissionsDrawerVisible && !IsPrivateMode)
+        {
+            await RefreshPermissionsAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeletePermissionAsync(PermissionEntity? perm)
+    {
+        if (perm is null || IsPrivateMode) return;
+        await _permissionService.DeletePermissionAsync(perm.Id);
+        await RefreshPermissionsAsync();
+    }
+
+    [RelayCommand]
+    private async Task ClearPermissionsAsync()
+    {
+        if (IsPrivateMode) return;
+        await _permissionService.ClearPermissionsAsync(ActiveProfileId);
+        await RefreshPermissionsAsync();
+        StatusText = "Site permissions cleared";
+    }
+
+    [RelayCommand]
+    private async Task ClearBrowsingDataAsync()
+    {
+        if (IsPrivateMode) return;
+        var options = _dialogService.PromptClearBrowsingData();
+        if (options is null) return;
+
+        await _clearBrowsingDataService.ClearAsync(ActiveProfileId, options);
+        if (options.ClearSiteStorageAndCache && ActiveTab is not null)
+        {
+            await ActiveTab.Engine.ClearBrowsingDataAsync();
+        }
+
+        if (options.ClearHistory) HistoryEntries.Clear();
+        if (options.ClearDownloadsHistory) Downloads.Clear();
+        if (options.ClearSitePermissions) Permissions.Clear();
+        StatusText = "Browsing data cleared";
+    }
 
     [RelayCommand]
     private async Task ToggleProfilesPanelAsync()
@@ -665,13 +742,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _snapshotDebounceCts?.Cancel();
         _snapshotDebounceCts?.Dispose();
 
-        var snapshots = BuildSnapshots();
-        await _sessionSnapshotService.SaveSnapshotAsync(
-            ActiveProfileId,
-            ActiveWorkspaceId,
-            snapshots,
-            windowBounds,
-            isCleanExit: true);
+        if (!IsPrivateMode)
+        {
+            var snapshots = BuildSnapshots();
+            await _sessionSnapshotService.SaveSnapshotAsync(
+                ActiveProfileId,
+                ActiveWorkspaceId,
+                snapshots,
+                windowBounds,
+                isCleanExit: true);
+        }
 
         foreach (var tab in Tabs.ToList())
         {
@@ -680,6 +760,18 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         Tabs.Clear();
+
+        if (IsPrivateMode && !string.IsNullOrWhiteSpace(PrivateTempFolder) && Directory.Exists(PrivateTempFolder))
+        {
+            try
+            {
+                Directory.Delete(PrivateTempFolder, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Best-effort cleanup; PrivateTempSweeper sweeps any remaining folders on next startup.
+            }
+        }
     }
 
     private async Task<TabViewModel> CreateAndActivateTabAsync(Uri? initialUri, CancellationToken ct = default)
@@ -695,9 +787,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private TabViewModel CreateTabViewModel(BrowserTabModel model)
     {
         var engine = _engineFactory();
-        var vm = new TabViewModel(model, engine, _uriValidator, _paths, ActiveProfileId);
+        var vm = new TabViewModel(model, engine, _uriValidator, _paths, ActiveProfileId, IsPrivateMode, PrivateTempFolder);
         vm.OpenNewTabRequested += OnTabOpenNewTabRequested;
         vm.DownloadRequested += OnTabDownloadRequested;
+        vm.PermissionRequested += OnTabPermissionRequested;
         vm.PageLoaded += OnTabPageLoaded;
         vm.TabStateChanged += OnTabStateChanged;
         Tabs.Add(vm);
@@ -708,6 +801,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         tab.OpenNewTabRequested -= OnTabOpenNewTabRequested;
         tab.DownloadRequested -= OnTabDownloadRequested;
+        tab.PermissionRequested -= OnTabPermissionRequested;
         tab.PageLoaded -= OnTabPageLoaded;
         tab.TabStateChanged -= OnTabStateChanged;
         if (ActiveTab == tab)
@@ -769,9 +863,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        WindowTitle = string.IsNullOrWhiteSpace(ActiveTab.Title) || ActiveTab.Title == "New Tab"
-            ? "Lightbringer Browser"
-            : $"{ActiveTab.Title} — Lightbringer Browser";
+        var suffix = IsPrivateMode ? " — Lightbringer Private" : " — Lightbringer Browser";
+        WindowTitle = string.IsNullOrWhiteSpace(ActiveTab.Title) || ActiveTab.Title is "New Tab" or "Private Tab"
+            ? (IsPrivateMode ? "Lightbringer Private" : "Lightbringer Browser")
+            : $"{ActiveTab.Title}{suffix}";
         AddressText = ActiveTab.AddressText;
         StatusText = ActiveTab.StatusText;
         IsLoading = ActiveTab.IsLoading;
@@ -804,15 +899,41 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         if (sender is TabViewModel tab)
         {
-            await _historyService.RecordVisitAsync(ActiveProfileId, uri, tab.Title, isPrivate: false);
+            await _historyService.RecordVisitAsync(ActiveProfileId, uri, tab.Title, isPrivate: IsPrivateMode);
             if (tab == ActiveTab)
             {
                 await RefreshCurrentBookmarkStateAsync();
             }
 
-            if (IsHistoryDrawerVisible)
+            if (IsHistoryDrawerVisible && !IsPrivateMode)
             {
                 await RefreshHistoryAsync();
+            }
+        }
+    }
+
+    private async void OnTabPermissionRequested(object? sender, PermissionRequestEventArgs e)
+    {
+        var origin = OriginHelper.NormalizeOrigin(e.Origin);
+        if (!IsPrivateMode)
+        {
+            var saved = await _permissionService.GetDecisionAsync(ActiveProfileId, origin, e.PermissionKind);
+            if (saved is PermissionDecision.Allow or PermissionDecision.Deny)
+            {
+                e.Decision = saved.Value;
+                return;
+            }
+        }
+
+        var prompt = _dialogService.PromptPermission(origin, e.PermissionKind);
+        e.Decision = prompt.Decision;
+
+        if (prompt.Remember && !IsPrivateMode)
+        {
+            await _permissionService.SetDecisionAsync(ActiveProfileId, origin, e.PermissionKind, prompt.Decision, isPrivate: false);
+            if (IsPermissionsDrawerVisible)
+            {
+                await RefreshPermissionsAsync();
             }
         }
     }
@@ -842,9 +963,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
             e.Uri,
             targetPath,
             e.TotalBytes,
-            isPrivate: false);
+            isPrivate: IsPrivateMode);
 
-        var itemVm = new DownloadItemViewModel(entity, _downloadManager, e.Handle, isPrivate: false);
+        var itemVm = new DownloadItemViewModel(entity, _downloadManager, e.Handle, isPrivate: IsPrivateMode);
         Downloads.Insert(0, itemVm);
         ActiveDrawer = SideDrawerKind.Downloads;
     }
@@ -898,9 +1019,19 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private async Task RefreshPermissionsAsync(CancellationToken ct = default)
+    {
+        var list = await _permissionService.GetPermissionsAsync(ActiveProfileId, ct);
+        Permissions.Clear();
+        foreach (var p in list)
+        {
+            Permissions.Add(p);
+        }
+    }
+
     private void ScheduleSessionSave()
     {
-        if (_isClosing) return;
+        if (_isClosing || IsPrivateMode) return;
 
         _snapshotDebounceCts?.Cancel();
         _snapshotDebounceCts?.Dispose();

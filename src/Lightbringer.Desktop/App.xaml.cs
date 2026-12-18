@@ -86,6 +86,8 @@ public partial class App : System.Windows.Application
 
         services.AddSingleton<ISessionSnapshotService, SessionSnapshotService>();
         services.AddSingleton<IProfileService, ProfileService>();
+        services.AddSingleton<IPermissionService, PermissionService>();
+        services.AddSingleton<IClearBrowsingDataService, ClearBrowsingDataService>();
         services.AddSingleton<ISearchEngineService, SearchEngineService>();
         services.AddSingleton<IBookmarkService, BookmarkService>();
         services.AddSingleton<IHistoryService, HistoryService>();

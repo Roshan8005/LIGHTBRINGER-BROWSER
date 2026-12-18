@@ -14,6 +14,8 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
     private readonly ISecureUriValidator _uriValidator;
     private readonly IBrowserPaths _paths;
     private readonly string _profileId;
+    private readonly bool _isPrivate;
+    private readonly string? _customUserDataFolder;
     private bool _isInternalHtmlLoad;
     private bool _isInitialized;
     private bool _disposed;
@@ -23,13 +25,17 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         IBrowserEngine engine,
         ISecureUriValidator uriValidator,
         IBrowserPaths paths,
-        string profileId = "default")
+        string profileId = "default",
+        bool isPrivate = false,
+        string? customUserDataFolder = null)
     {
         Model = model;
         Engine = engine;
         _uriValidator = uriValidator;
         _paths = paths;
         _profileId = string.IsNullOrWhiteSpace(profileId) ? "default" : profileId;
+        _isPrivate = isPrivate;
+        _customUserDataFolder = customUserDataFolder;
 
         _title = string.IsNullOrWhiteSpace(model.Title) ? "New Tab" : model.Title;
         _addressText = model.Uri?.AbsoluteUri ?? string.Empty;
@@ -44,6 +50,7 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         Engine.AudioStateChanged += OnAudioStateChanged;
         Engine.NewWindowRequested += OnNewWindowRequested;
         Engine.DownloadStarting += OnDownloadStarting;
+        Engine.PermissionRequested += OnPermissionRequested;
     }
 
     public BrowserTabModel Model { get; }
@@ -52,6 +59,7 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
 
     public event EventHandler<Uri>? OpenNewTabRequested;
     public event EventHandler<DownloadRequestEventArgs>? DownloadRequested;
+    public event EventHandler<PermissionRequestEventArgs>? PermissionRequested;
     public event EventHandler<Uri>? PageLoaded;
     public event EventHandler? TabStateChanged;
 
@@ -112,8 +120,8 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
 
         var options = new BrowserEngineOptions
         {
-            UserDataFolder = _paths.GetProfileUserDataFolder(_profileId),
-            IsPrivate = false,
+            UserDataFolder = _customUserDataFolder ?? _paths.GetProfileUserDataFolder(_profileId),
+            IsPrivate = _isPrivate,
             AreHostObjectsAllowed = false
         };
 
@@ -177,9 +185,12 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         _isInternalHtmlLoad = true;
         Model.Uri = null;
         AddressText = string.Empty;
-        Title = "New Tab";
+        Title = _isPrivate ? "Private Tab" : "New Tab";
         StatusText = "Ready";
-        await Engine.NavigateToHtmlAsync(BrowserErrorPageBuilder.BuildStartPage(), ct);
+        var html = _isPrivate
+            ? BrowserErrorPageBuilder.BuildPrivateStartPage()
+            : BrowserErrorPageBuilder.BuildStartPage();
+        await Engine.NavigateToHtmlAsync(html, ct);
         TabStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -281,6 +292,7 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         Engine.AudioStateChanged -= OnAudioStateChanged;
         Engine.NewWindowRequested -= OnNewWindowRequested;
         Engine.DownloadStarting -= OnDownloadStarting;
+        Engine.PermissionRequested -= OnPermissionRequested;
 
         await Engine.DisposeAsync();
     }
@@ -390,5 +402,10 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
     private void OnDownloadStarting(object? sender, DownloadRequestEventArgs e)
     {
         DownloadRequested?.Invoke(this, e);
+    }
+
+    private void OnPermissionRequested(object? sender, PermissionRequestEventArgs e)
+    {
+        PermissionRequested?.Invoke(this, e);
     }
 }
