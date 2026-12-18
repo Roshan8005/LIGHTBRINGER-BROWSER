@@ -2,7 +2,7 @@
 
 | ID | Milestone | Priority | Status | Dependencies | Acceptance Gate |
 |---|---|---|---|---|---|
-| M0 | Repository Init & Blueprint | P0 | TODO | None | `dotnet build` & empty xUnit pass in GitHub Actions |
+| M0 | Repository Init & Blueprint | P0 | COMPLETED | None | `dotnet build` & empty xUnit pass in GitHub Actions |
 | M1 | Main Browser Shell | P0 | TODO | M0 | App launches, loads HTTPS sites, handles network errors cleanly |
 | M2 | Tabs & Windows | P0 | TODO | M1 | 10+ tabs stable; closing active tab selects neighbor without leak |
 | M3 | Essential Browsing | P0 | TODO | M2 | Bookmarks/history/downloads CRUD persisted; cancel & progress work |
