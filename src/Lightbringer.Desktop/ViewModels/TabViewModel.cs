@@ -1,0 +1,341 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using Lightbringer.Application.Services;
+using Lightbringer.Application.Tabs;
+using Lightbringer.Core.Engine;
+using Lightbringer.Core.Services;
+
+namespace Lightbringer.Desktop.ViewModels;
+
+/// <summary>
+/// Represents a single browser tab and owns its isolated <see cref="IBrowserEngine"/> lifecycle.
+/// </summary>
+public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
+{
+    private readonly ISecureUriValidator _uriValidator;
+    private readonly IBrowserPaths _paths;
+    private bool _isInternalHtmlLoad;
+    private bool _isInitialized;
+    private bool _disposed;
+
+    public TabViewModel(
+        BrowserTabModel model,
+        IBrowserEngine engine,
+        ISecureUriValidator uriValidator,
+        IBrowserPaths paths)
+    {
+        Model = model;
+        Engine = engine;
+        _uriValidator = uriValidator;
+        _paths = paths;
+
+        _title = string.IsNullOrWhiteSpace(model.Title) ? "New Tab" : model.Title;
+        _addressText = model.Uri?.AbsoluteUri ?? string.Empty;
+        _isPinned = model.IsPinned;
+        _isMuted = model.IsMuted;
+
+        Engine.NavigationStarting += OnNavigationStarting;
+        Engine.NavigationCompleted += OnNavigationCompleted;
+        Engine.TitleChanged += OnTitleChanged;
+        Engine.StatusTextChanged += OnStatusTextChanged;
+        Engine.SourceChanged += OnSourceChanged;
+        Engine.AudioStateChanged += OnAudioStateChanged;
+        Engine.NewWindowRequested += OnNewWindowRequested;
+    }
+
+    public BrowserTabModel Model { get; }
+    public IBrowserEngine Engine { get; }
+    public string Id => Model.Id;
+
+    public event EventHandler<Uri>? OpenNewTabRequested;
+    public event EventHandler? TabStateChanged;
+
+    [ObservableProperty]
+    private string _title;
+
+    [ObservableProperty]
+    private string _addressText;
+
+    [ObservableProperty]
+    private string _statusText = "Ready";
+
+    [ObservableProperty]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    private bool _canGoBack;
+
+    [ObservableProperty]
+    private bool _canGoForward;
+
+    [ObservableProperty]
+    private bool _isPinned;
+
+    [ObservableProperty]
+    private bool _isMuted;
+
+    [ObservableProperty]
+    private bool _isActive;
+
+    public string PinnedLabel => string.IsNullOrWhiteSpace(Title) ? "N" : Title[..1].ToUpperInvariant();
+
+    partial void OnTitleChanged(string value)
+    {
+        Model.Title = value;
+        OnPropertyChanged(nameof(PinnedLabel));
+    }
+
+    partial void OnIsPinnedChanged(bool value)
+    {
+        Model.IsPinned = value;
+    }
+
+    partial void OnIsMutedChanged(bool value)
+    {
+        Model.IsMuted = value;
+    }
+
+    public async Task EnsureInitializedAsync(CancellationToken ct = default)
+    {
+        if (_isInitialized || _disposed)
+        {
+            return;
+        }
+
+        var options = new BrowserEngineOptions
+        {
+            UserDataFolder = _paths.GetProfileUserDataFolder("default"),
+            IsPrivate = false,
+            AreHostObjectsAllowed = false
+        };
+
+        await Engine.InitializeAsync(options, ct);
+        _isInitialized = true;
+
+        if (Model.Uri is not null && _uriValidator.IsAllowedNavigationUri(Model.Uri))
+        {
+            await NavigateToUriAsync(Model.Uri, ct);
+        }
+        else
+        {
+            await LoadStartPageAsync(ct);
+        }
+    }
+
+    public async Task NavigateToInputAsync(string rawInput, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(rawInput))
+        {
+            return;
+        }
+
+        var targetUri = SecureUriValidator.NormalizeAddressInput(rawInput);
+        if (!_uriValidator.IsAllowedNavigationUri(targetUri))
+        {
+            StatusText = $"Blocked unsupported scheme: {targetUri.Scheme}";
+            return;
+        }
+
+        await NavigateToUriAsync(targetUri, ct);
+    }
+
+    public async Task NavigateToUriAsync(Uri uri, CancellationToken ct = default)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (!_isInitialized)
+        {
+            Model.Uri = uri;
+            AddressText = uri.AbsoluteUri;
+            return;
+        }
+
+        _isInternalHtmlLoad = false;
+        Model.Uri = uri;
+        AddressText = uri.AbsoluteUri;
+        await Engine.NavigateAsync(uri, ct);
+    }
+
+    public async Task LoadStartPageAsync(CancellationToken ct = default)
+    {
+        if (!_isInitialized || _disposed)
+        {
+            return;
+        }
+
+        _isInternalHtmlLoad = true;
+        Model.Uri = null;
+        AddressText = string.Empty;
+        Title = "New Tab";
+        StatusText = "Ready";
+        await Engine.NavigateToHtmlAsync(BrowserErrorPageBuilder.BuildStartPage(), ct);
+        TabStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void GoBack()
+    {
+        if (_isInitialized && !_disposed)
+        {
+            _isInternalHtmlLoad = false;
+            Engine.GoBack();
+        }
+    }
+
+    public void GoForward()
+    {
+        if (_isInitialized && !_disposed)
+        {
+            _isInternalHtmlLoad = false;
+            Engine.GoForward();
+        }
+    }
+
+    public void ReloadOrStop()
+    {
+        if (!_isInitialized || _disposed)
+        {
+            return;
+        }
+
+        if (IsLoading)
+        {
+            Engine.Stop();
+            IsLoading = false;
+            StatusText = "Stopped";
+        }
+        else
+        {
+            _isInternalHtmlLoad = false;
+            Engine.Reload();
+        }
+    }
+
+    public void ToggleMute()
+    {
+        var nextMuted = !IsMuted;
+        IsMuted = nextMuted;
+        if (_isInitialized && !_disposed)
+        {
+            Engine.IsMuted = nextMuted;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        Engine.NavigationStarting -= OnNavigationStarting;
+        Engine.NavigationCompleted -= OnNavigationCompleted;
+        Engine.TitleChanged -= OnTitleChanged;
+        Engine.StatusTextChanged -= OnStatusTextChanged;
+        Engine.SourceChanged -= OnSourceChanged;
+        Engine.AudioStateChanged -= OnAudioStateChanged;
+        Engine.NewWindowRequested -= OnNewWindowRequested;
+
+        await Engine.DisposeAsync();
+    }
+
+    private void OnNavigationStarting(object? sender, NavigationEventArgs e)
+    {
+        if (!_isInternalHtmlLoad && !_uriValidator.IsAllowedNavigationUri(e.Uri))
+        {
+            e.Cancel = true;
+            StatusText = $"Blocked navigation to {e.Uri.Scheme}://";
+            return;
+        }
+
+        IsLoading = true;
+        if (!_isInternalHtmlLoad)
+        {
+            StatusText = $"Loading {e.Uri.Host}...";
+        }
+    }
+
+    private void OnSourceChanged(object? sender, Uri? sourceUri)
+    {
+        if (!_isInternalHtmlLoad && sourceUri is not null && !sourceUri.AbsoluteUri.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        {
+            Model.Uri = sourceUri;
+            AddressText = sourceUri.AbsoluteUri;
+        }
+
+        CanGoBack = Engine.CanGoBack;
+        CanGoForward = Engine.CanGoForward;
+        TabStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private async void OnNavigationCompleted(object? sender, NavigationCompletedEventArgs e)
+    {
+        IsLoading = false;
+        CanGoBack = Engine.CanGoBack;
+        CanGoForward = Engine.CanGoForward;
+
+        if (_isInternalHtmlLoad)
+        {
+            _isInternalHtmlLoad = false;
+            return;
+        }
+
+        if (!e.IsSuccess)
+        {
+            if (string.Equals(e.ErrorMessage, "OperationCanceled", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(e.ErrorMessage, "ConnectionAborted", StringComparison.OrdinalIgnoreCase))
+            {
+                StatusText = "Navigation cancelled";
+                return;
+            }
+
+            StatusText = $"Failed to load ({e.ErrorMessage ?? "NetworkError"})";
+            _isInternalHtmlLoad = true;
+            var errorHtml = BrowserErrorPageBuilder.BuildErrorPage(e.Uri, e.ErrorMessage);
+            await Engine.NavigateToHtmlAsync(errorHtml);
+            return;
+        }
+
+        StatusText = "Done";
+        TabStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnTitleChanged(object? sender, string title)
+    {
+        Title = string.IsNullOrWhiteSpace(title) ? "New Tab" : title;
+        TabStateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnStatusTextChanged(object? sender, string? statusText)
+    {
+        if (!string.IsNullOrWhiteSpace(statusText))
+        {
+            StatusText = statusText;
+        }
+        else if (!IsLoading)
+        {
+            StatusText = "Ready";
+        }
+    }
+
+    private void OnAudioStateChanged(object? sender, bool muted)
+    {
+        IsMuted = muted;
+    }
+
+    private void OnNewWindowRequested(object? sender, NewWindowRequestEventArgs e)
+    {
+        if (_uriValidator.IsAllowedNavigationUri(e.Uri))
+        {
+            e.Handled = true;
+            OpenNewTabRequested?.Invoke(this, e.Uri);
+        }
+        else
+        {
+            e.Handled = true;
+            StatusText = $"Blocked popup to {e.Uri.Scheme}://";
+        }
+    }
+}

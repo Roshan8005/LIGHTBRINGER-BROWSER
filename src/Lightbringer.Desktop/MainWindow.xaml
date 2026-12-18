@@ -10,6 +10,7 @@
         Background="#0f172a">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
         <Style x:Key="NavButtonStyle" TargetType="Button">
             <Setter Property="Width" Value="34" />
             <Setter Property="Height" Value="32" />
@@ -29,18 +30,203 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+
+        <Style x:Key="TabCloseButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#94a3b8" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#475569" />
+                    <Setter Property="Foreground" Value="#f8fafc" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Window.Resources>
+
+    <Window.InputBindings>
+        <KeyBinding Key="T" Modifiers="Ctrl" Command="{Binding NewTabCommand}" />
+        <KeyBinding Key="W" Modifiers="Ctrl" Command="{Binding CloseTabCommand}" />
+        <KeyBinding Key="T" Modifiers="Ctrl+Shift" Command="{Binding ReopenClosedTabCommand}" />
+        <KeyBinding Key="Tab" Modifiers="Ctrl" Command="{Binding NextTabCommand}" />
+        <KeyBinding Key="Tab" Modifiers="Ctrl+Shift" Command="{Binding PreviousTabCommand}" />
+        <KeyBinding Key="N" Modifiers="Ctrl" Command="{Binding NewWindowCommand}" />
+        <KeyBinding Key="R" Modifiers="Ctrl" Command="{Binding ReloadOrStopCommand}" />
+        <KeyBinding Key="F5" Command="{Binding ReloadOrStopCommand}" />
+        <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding GoBackCommand}" />
+        <KeyBinding Key="Right" Modifiers="Alt" Command="{Binding GoForwardCommand}" />
+    </Window.InputBindings>
 
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="38" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="2" />
             <RowDefinition Height="*" />
             <RowDefinition Height="24" />
         </Grid.RowDefinitions>
 
+        <!-- Tab Strip -->
+        <Border Grid.Row="0" Background="#0b1220" BorderBrush="#1e293b" BorderThickness="0,0,0,1" Padding="6,4,6,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <ScrollViewer Grid.Column="0"
+                              HorizontalScrollBarVisibility="Auto"
+                              VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="TabStrip" ItemsSource="{Binding Tabs}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,4,0"
+                                        CornerRadius="6,6,0,0"
+                                        Padding="8,4"
+                                        Cursor="Hand"
+                                        AllowDrop="True"
+                                        PreviewMouseLeftButtonDown="TabItem_PreviewMouseLeftButtonDown"
+                                        MouseMove="TabItem_MouseMove"
+                                        Drop="TabItem_Drop"
+                                        ContextMenuOpening="TabItem_ContextMenuOpening"
+                                        Tag="{Binding}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="#162032" />
+                                            <Setter Property="Width" Value="185" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                    <Setter Property="Background" Value="#1e293b" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                    <Setter Property="Width" Value="46" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Border.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Duplicate Tab"
+                                                      Command="{Binding DuplicateTabCommand}"
+                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <MenuItem Header="Pin / Unpin Tab"
+                                                      Command="{Binding TogglePinTabCommand}"
+                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <MenuItem Header="Mute / Unmute Tab"
+                                                      Command="{Binding ToggleMuteTabCommand}"
+                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <Separator />
+                                            <MenuItem Header="Move Left"
+                                                      Command="{Binding MoveTabLeftCommand}"
+                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <MenuItem Header="Move Right"
+                                                      Command="{Binding MoveTabRightCommand}"
+                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <Separator />
+                                            <MenuItem Header="Close Tab"
+                                                      Command="{Binding CloseTabCommand}"
+                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                        </ContextMenu>
+                                    </Border.ContextMenu>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Loading indicator dot -->
+                                        <Ellipse Grid.Column="0"
+                                                 Width="7"
+                                                 Height="7"
+                                                 Fill="#38bdf8"
+                                                 Margin="0,0,6,0"
+                                                 VerticalAlignment="Center"
+                                                 Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
+
+                                        <!-- Title (or compact pinned label) -->
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding Title}"
+                                                   Foreground="#e2e8f0"
+                                                   FontSize="12"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                            <Setter Property="HorizontalAlignment" Value="Center" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+
+                                        <!-- Muted badge -->
+                                        <TextBlock Grid.Column="2"
+                                                   Text="🔇"
+                                                   FontSize="11"
+                                                   Margin="4,0,2,0"
+                                                   VerticalAlignment="Center"
+                                                   Visibility="{Binding IsMuted, Converter={StaticResource BoolToVisibility}}" />
+
+                                        <!-- Close button (hidden when pinned) -->
+                                        <Button Grid.Column="3"
+                                                Content="✕"
+                                                Command="{Binding DataContext.CloseTabCommand, ElementName=TabStrip}"
+                                                CommandParameter="{Binding}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource TabCloseButtonStyle}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+
+                <Button Grid.Column="1"
+                        Content="+"
+                        ToolTip="New Tab (Ctrl+T)"
+                        Command="{Binding NewTabCommand}"
+                        Style="{StaticResource NavButtonStyle}"
+                        Width="30"
+                        Height="28"
+                        Margin="4,0,2,2" />
+
+                <Button Grid.Column="2"
+                        Content="⊞"
+                        ToolTip="New Window (Ctrl+N)"
+                        Command="{Binding NewWindowCommand}"
+                        Style="{StaticResource NavButtonStyle}"
+                        Width="30"
+                        Height="28"
+                        Margin="0,0,0,2" />
+            </Grid>
+        </Border>
+
         <!-- Navigation Toolbar -->
-        <Border Grid.Row="0" Background="#1e293b" Padding="8,6" BorderBrush="#334155" BorderThickness="0,0,0,1">
+        <Border Grid.Row="1" Background="#1e293b" Padding="8,6" BorderBrush="#334155" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -52,13 +238,13 @@
 
                 <Button Grid.Column="0"
                         Content="←"
-                        ToolTip="Back"
+                        ToolTip="Back (Alt+Left)"
                         Command="{Binding GoBackCommand}"
                         Style="{StaticResource NavButtonStyle}" />
 
                 <Button Grid.Column="1"
                         Content="→"
-                        ToolTip="Forward"
+                        ToolTip="Forward (Alt+Right)"
                         Command="{Binding GoForwardCommand}"
                         Style="{StaticResource NavButtonStyle}" />
 
@@ -99,7 +285,7 @@
         </Border>
 
         <!-- Loading Indicator -->
-        <ProgressBar Grid.Row="1"
+        <ProgressBar Grid.Row="2"
                      IsIndeterminate="True"
                      Height="2"
                      Background="#1e293b"
@@ -108,10 +294,10 @@
                      Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
 
         <!-- WebView2 Host -->
-        <ContentControl x:Name="BrowserHost" Grid.Row="2" />
+        <ContentControl x:Name="BrowserHost" Grid.Row="3" />
 
         <!-- Status Bar -->
-        <Border Grid.Row="3" Background="#1e293b" BorderBrush="#334155" BorderThickness="0,1,0,0" Padding="10,0">
+        <Border Grid.Row="4" Background="#1e293b" BorderBrush="#334155" BorderThickness="0,1,0,0" Padding="10,0">
             <TextBlock Text="{Binding StatusText}"
                        Foreground="#94a3b8"
                        FontSize="11.5"

@@ -1,37 +1,49 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Lightbringer.Application.Services;
+using Lightbringer.Application.Tabs;
 using Lightbringer.Core.Engine;
 using Lightbringer.Core.Services;
+using Lightbringer.Desktop.Services;
 
 namespace Lightbringer.Desktop.ViewModels;
 
 /// <summary>
-/// ViewModel for the main browser shell window. Communicates strictly with <see cref="IBrowserEngine"/>.
+/// Coordinates tabs, keyboard shortcuts, multi-window creation, and debounced session snapshots.
 /// </summary>
 public sealed partial class MainWindowViewModel : ObservableObject
 {
-    private readonly IBrowserEngine _engine;
+    private readonly ITabManager _tabManager;
+    private readonly Func<IBrowserEngine> _engineFactory;
     private readonly ISecureUriValidator _uriValidator;
     private readonly IBrowserPaths _paths;
-    private bool _isInternalHtmlLoad;
+    private readonly ISessionSnapshotService _sessionSnapshotService;
+    private readonly IWindowService _windowService;
+    private CancellationTokenSource? _snapshotDebounceCts;
     private bool _isInitialized;
+    private bool _isClosing;
 
     public MainWindowViewModel(
-        IBrowserEngine engine,
+        ITabManager tabManager,
+        Func<IBrowserEngine> engineFactory,
         ISecureUriValidator uriValidator,
-        IBrowserPaths paths)
+        IBrowserPaths paths,
+        ISessionSnapshotService sessionSnapshotService,
+        IWindowService windowService)
     {
-        _engine = engine;
+        _tabManager = tabManager;
+        _engineFactory = engineFactory;
         _uriValidator = uriValidator;
         _paths = paths;
-
-        _engine.NavigationStarting += OnNavigationStarting;
-        _engine.NavigationCompleted += OnNavigationCompleted;
-        _engine.TitleChanged += OnTitleChanged;
-        _engine.StatusTextChanged += OnStatusTextChanged;
-        _engine.SourceChanged += OnSourceChanged;
+        _sessionSnapshotService = sessionSnapshotService;
+        _windowService = windowService;
     }
+
+    public ObservableCollection<TabViewModel> Tabs { get; } = new();
+
+    [ObservableProperty]
+    private TabViewModel? _activeTab;
 
     [ObservableProperty]
     private string _windowTitle = "Lightbringer Browser";
@@ -56,176 +68,418 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private bool _canGoForward;
 
     public string ReloadOrStopGlyph => IsLoading ? "✕" : "↻";
-    public string ReloadOrStopTooltip => IsLoading ? "Stop loading" : "Reload page";
+    public string ReloadOrStopTooltip => IsLoading ? "Stop loading (Esc)" : "Reload page (Ctrl+R)";
 
-    public async Task InitializeAsync(CancellationToken ct = default)
+    public async Task InitializeAsync(Uri? initialUri = null, CancellationToken ct = default)
     {
         if (_isInitialized)
         {
             return;
         }
 
-        var options = new BrowserEngineOptions
-        {
-            UserDataFolder = _paths.GetProfileUserDataFolder("default"),
-            IsPrivate = false,
-            AreHostObjectsAllowed = false
-        };
-
-        await _engine.InitializeAsync(options, ct);
         _isInitialized = true;
+        await CreateAndActivateTabAsync(initialUri, ct);
+    }
 
-        await LoadStartPageAsync(ct);
+    [RelayCommand]
+    private async Task NewTabAsync()
+    {
+        await CreateAndActivateTabAsync(initialUri: null);
+    }
+
+    [RelayCommand]
+    private async Task CloseTabAsync(TabViewModel? tab)
+    {
+        var target = tab ?? ActiveTab;
+        if (target is null)
+        {
+            return;
+        }
+
+        var result = _tabManager.CloseTab(target.Id);
+        if (result is null)
+        {
+            return;
+        }
+
+        UnhookTab(target);
+        Tabs.Remove(target);
+        await target.DisposeAsync();
+
+        if (result.NextActiveTab is null)
+        {
+            await CreateAndActivateTabAsync(initialUri: null);
+            return;
+        }
+
+        var nextVm = Tabs.FirstOrDefault(t => t.Id == result.NextActiveTab.Id);
+        if (nextVm is not null)
+        {
+            await ActivateTabAsync(nextVm);
+        }
+
+        ScheduleSessionSave();
+    }
+
+    [RelayCommand]
+    private async Task ReopenClosedTabAsync()
+    {
+        var reopened = _tabManager.ReopenClosedTab();
+        if (reopened is null)
+        {
+            return;
+        }
+
+        var vm = CreateTabViewModel(reopened);
+        SyncTabsOrder();
+        await ActivateTabAsync(vm);
+        ScheduleSessionSave();
+    }
+
+    [RelayCommand]
+    private async Task DuplicateTabAsync(TabViewModel? tab)
+    {
+        var target = tab ?? ActiveTab;
+        if (target is null)
+        {
+            return;
+        }
+
+        var dupModel = _tabManager.DuplicateTab(target.Id);
+        if (dupModel is null)
+        {
+            return;
+        }
+
+        var vm = CreateTabViewModel(dupModel);
+        SyncTabsOrder();
+        await ActivateTabAsync(vm);
+        ScheduleSessionSave();
+    }
+
+    [RelayCommand]
+    private async Task SelectTabAsync(TabViewModel? tab)
+    {
+        if (tab is null || !_tabManager.SelectTab(tab.Id))
+        {
+            return;
+        }
+
+        await ActivateTabAsync(tab);
+    }
+
+    [RelayCommand]
+    private async Task NextTabAsync()
+    {
+        var next = _tabManager.SelectNextTab();
+        if (next is null)
+        {
+            return;
+        }
+
+        var vm = Tabs.FirstOrDefault(t => t.Id == next.Id);
+        if (vm is not null)
+        {
+            await ActivateTabAsync(vm);
+        }
+    }
+
+    [RelayCommand]
+    private async Task PreviousTabAsync()
+    {
+        var prev = _tabManager.SelectPreviousTab();
+        if (prev is null)
+        {
+            return;
+        }
+
+        var vm = Tabs.FirstOrDefault(t => t.Id == prev.Id);
+        if (vm is not null)
+        {
+            await ActivateTabAsync(vm);
+        }
+    }
+
+    [RelayCommand]
+    private void TogglePinTab(TabViewModel? tab)
+    {
+        var target = tab ?? ActiveTab;
+        if (target is null || !_tabManager.TogglePin(target.Id))
+        {
+            return;
+        }
+
+        target.IsPinned = target.Model.IsPinned;
+        SyncTabsOrder();
+        ScheduleSessionSave();
+    }
+
+    [RelayCommand]
+    private void ToggleMuteTab(TabViewModel? tab)
+    {
+        var target = tab ?? ActiveTab;
+        target?.ToggleMute();
+    }
+
+    [RelayCommand]
+    private void MoveTabLeft(TabViewModel? tab)
+    {
+        var target = tab ?? ActiveTab;
+        if (target is null)
+        {
+            return;
+        }
+
+        var index = Tabs.IndexOf(target);
+        if (index > 0)
+        {
+            MoveTab(index, index - 1);
+        }
+    }
+
+    [RelayCommand]
+    private void MoveTabRight(TabViewModel? tab)
+    {
+        var target = tab ?? ActiveTab;
+        if (target is null)
+        {
+            return;
+        }
+
+        var index = Tabs.IndexOf(target);
+        if (index >= 0 && index < Tabs.Count - 1)
+        {
+            MoveTab(index, index + 1);
+        }
+    }
+
+    public bool MoveTab(int oldIndex, int newIndex)
+    {
+        if (!_tabManager.MoveTab(oldIndex, newIndex))
+        {
+            return false;
+        }
+
+        SyncTabsOrder();
+        ScheduleSessionSave();
+        return true;
+    }
+
+    [RelayCommand]
+    private void NewWindow()
+    {
+        _windowService.OpenNewWindow();
     }
 
     [RelayCommand]
     private async Task NavigateAsync()
     {
-        if (!_isInitialized || string.IsNullOrWhiteSpace(AddressText))
+        if (ActiveTab is null || string.IsNullOrWhiteSpace(AddressText))
         {
             return;
         }
 
-        var targetUri = SecureUriValidator.NormalizeAddressInput(AddressText);
-        if (!_uriValidator.IsAllowedNavigationUri(targetUri))
-        {
-            StatusText = $"Blocked unsupported scheme: {targetUri.Scheme}";
-            return;
-        }
-
-        _isInternalHtmlLoad = false;
-        AddressText = targetUri.AbsoluteUri;
-        await _engine.NavigateAsync(targetUri);
+        await ActiveTab.NavigateToInputAsync(AddressText);
+        ScheduleSessionSave();
     }
 
     [RelayCommand(CanExecute = nameof(CanGoBack))]
-    private void GoBack()
-    {
-        _isInternalHtmlLoad = false;
-        _engine.GoBack();
-    }
+    private void GoBack() => ActiveTab?.GoBack();
 
     [RelayCommand(CanExecute = nameof(CanGoForward))]
-    private void GoForward()
-    {
-        _isInternalHtmlLoad = false;
-        _engine.GoForward();
-    }
+    private void GoForward() => ActiveTab?.GoForward();
 
     [RelayCommand]
-    private void ReloadOrStop()
-    {
-        if (!_isInitialized)
-        {
-            return;
-        }
-
-        if (IsLoading)
-        {
-            _engine.Stop();
-            IsLoading = false;
-            StatusText = "Stopped";
-        }
-        else
-        {
-            _isInternalHtmlLoad = false;
-            _engine.Reload();
-        }
-    }
+    private void ReloadOrStop() => ActiveTab?.ReloadOrStop();
 
     [RelayCommand]
     private async Task HomeAsync()
     {
-        if (!_isInitialized)
+        if (ActiveTab is not null)
         {
-            return;
-        }
-
-        await LoadStartPageAsync();
-    }
-
-    private async Task LoadStartPageAsync(CancellationToken ct = default)
-    {
-        _isInternalHtmlLoad = true;
-        AddressText = string.Empty;
-        StatusText = "Ready";
-        await _engine.NavigateToHtmlAsync(BrowserErrorPageBuilder.BuildStartPage(), ct);
-    }
-
-    private void OnNavigationStarting(object? sender, NavigationEventArgs e)
-    {
-        if (!_isInternalHtmlLoad && !_uriValidator.IsAllowedNavigationUri(e.Uri))
-        {
-            e.Cancel = true;
-            StatusText = $"Blocked navigation to {e.Uri.Scheme}://";
-            return;
-        }
-
-        IsLoading = true;
-        if (!_isInternalHtmlLoad)
-        {
-            StatusText = $"Loading {e.Uri.Host}...";
+            await ActiveTab.LoadStartPageAsync();
+            ScheduleSessionSave();
         }
     }
 
-    private void OnSourceChanged(object? sender, Uri? sourceUri)
+    public async Task SaveAndDisposeOnCloseAsync(string? windowBounds = null)
     {
-        if (!_isInternalHtmlLoad && sourceUri is not null && !sourceUri.AbsoluteUri.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        _isClosing = true;
+        _snapshotDebounceCts?.Cancel();
+        _snapshotDebounceCts?.Dispose();
+
+        var snapshots = BuildSnapshots();
+        await _sessionSnapshotService.SaveSnapshotAsync(
+            "default",
+            "default-ws",
+            snapshots,
+            windowBounds,
+            isCleanExit: true);
+
+        foreach (var tab in Tabs.ToList())
         {
-            AddressText = sourceUri.AbsoluteUri;
+            UnhookTab(tab);
+            await tab.DisposeAsync();
         }
 
-        CanGoBack = _engine.CanGoBack;
-        CanGoForward = _engine.CanGoForward;
+        Tabs.Clear();
     }
 
-    private async void OnNavigationCompleted(object? sender, NavigationCompletedEventArgs e)
+    private async Task<TabViewModel> CreateAndActivateTabAsync(Uri? initialUri, CancellationToken ct = default)
     {
-        IsLoading = false;
-        CanGoBack = _engine.CanGoBack;
-        CanGoForward = _engine.CanGoForward;
+        var model = _tabManager.CreateTab(initialUri, activate: true);
+        var vm = CreateTabViewModel(model);
+        SyncTabsOrder();
+        await ActivateTabAsync(vm, ct);
+        ScheduleSessionSave();
+        return vm;
+    }
 
-        if (_isInternalHtmlLoad)
+    private TabViewModel CreateTabViewModel(BrowserTabModel model)
+    {
+        var engine = _engineFactory();
+        var vm = new TabViewModel(model, engine, _uriValidator, _paths);
+        vm.OpenNewTabRequested += OnTabOpenNewTabRequested;
+        vm.TabStateChanged += OnTabStateChanged;
+        Tabs.Add(vm);
+        return vm;
+    }
+
+    private void UnhookTab(TabViewModel tab)
+    {
+        tab.OpenNewTabRequested -= OnTabOpenNewTabRequested;
+        tab.TabStateChanged -= OnTabStateChanged;
+        if (ActiveTab == tab)
         {
-            _isInternalHtmlLoad = false;
-            return;
+            tab.PropertyChanged -= OnActiveTabPropertyChanged;
+        }
+    }
+
+    private async Task ActivateTabAsync(TabViewModel tab, CancellationToken ct = default)
+    {
+        if (ActiveTab is not null)
+        {
+            ActiveTab.IsActive = false;
+            ActiveTab.PropertyChanged -= OnActiveTabPropertyChanged;
         }
 
-        if (!e.IsSuccess)
+        ActiveTab = tab;
+        tab.IsActive = true;
+        tab.PropertyChanged += OnActiveTabPropertyChanged;
+        SyncFromActiveTab();
+
+        await tab.EnsureInitializedAsync(ct);
+    }
+
+    private void SyncTabsOrder()
+    {
+        for (var targetIdx = 0; targetIdx < _tabManager.Tabs.Count; targetIdx++)
         {
-            if (string.Equals(e.ErrorMessage, "OperationCanceled", StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(e.ErrorMessage, "ConnectionAborted", StringComparison.OrdinalIgnoreCase))
+            var id = _tabManager.Tabs[targetIdx].Id;
+            var currentIdx = -1;
+            for (var i = 0; i < Tabs.Count; i++)
             {
-                StatusText = "Navigation cancelled";
-                return;
+                if (Tabs[i].Id == id)
+                {
+                    currentIdx = i;
+                    break;
+                }
             }
 
-            StatusText = $"Failed to load ({e.ErrorMessage ?? "NetworkError"})";
-            _isInternalHtmlLoad = true;
-            var errorHtml = BrowserErrorPageBuilder.BuildErrorPage(e.Uri, e.ErrorMessage);
-            await _engine.NavigateToHtmlAsync(errorHtml);
+            if (currentIdx >= 0 && currentIdx != targetIdx)
+            {
+                Tabs.Move(currentIdx, targetIdx);
+            }
+        }
+    }
+
+    private void SyncFromActiveTab()
+    {
+        if (ActiveTab is null)
+        {
+            WindowTitle = "Lightbringer Browser";
+            AddressText = string.Empty;
+            StatusText = "Ready";
+            IsLoading = false;
+            CanGoBack = false;
+            CanGoForward = false;
             return;
         }
 
-        StatusText = "Done";
-    }
-
-    private void OnTitleChanged(object? sender, string title)
-    {
-        WindowTitle = string.IsNullOrWhiteSpace(title)
+        WindowTitle = string.IsNullOrWhiteSpace(ActiveTab.Title) || ActiveTab.Title == "New Tab"
             ? "Lightbringer Browser"
-            : $"{title} — Lightbringer Browser";
+            : $"{ActiveTab.Title} — Lightbringer Browser";
+        AddressText = ActiveTab.AddressText;
+        StatusText = ActiveTab.StatusText;
+        IsLoading = ActiveTab.IsLoading;
+        CanGoBack = ActiveTab.CanGoBack;
+        CanGoForward = ActiveTab.CanGoForward;
     }
 
-    private void OnStatusTextChanged(object? sender, string? statusText)
+    private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!string.IsNullOrWhiteSpace(statusText))
+        SyncFromActiveTab();
+    }
+
+    private async void OnTabOpenNewTabRequested(object? sender, Uri uri)
+    {
+        await CreateAndActivateTabAsync(uri);
+    }
+
+    private void OnTabStateChanged(object? sender, EventArgs e)
+    {
+        ScheduleSessionSave();
+    }
+
+    private void ScheduleSessionSave()
+    {
+        if (_isClosing)
         {
-            StatusText = statusText;
+            return;
         }
-        else if (!IsLoading)
+
+        _snapshotDebounceCts?.Cancel();
+        _snapshotDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _snapshotDebounceCts = cts;
+
+        _ = Task.Run(async () =>
         {
-            StatusText = "Ready";
+            try
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(1500), cts.Token).ConfigureAwait(false);
+                var snapshots = BuildSnapshots();
+                await _sessionSnapshotService.SaveSnapshotAsync(
+                    "default",
+                    "default-ws",
+                    snapshots,
+                    windowBounds: null,
+                    isCleanExit: false,
+                    cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Debounced by a newer change.
+            }
+        }, cts.Token);
+    }
+
+    private IReadOnlyList<SessionTabSnapshot> BuildSnapshots()
+    {
+        var list = new List<SessionTabSnapshot>(Tabs.Count);
+        for (var i = 0; i < Tabs.Count; i++)
+        {
+            var tab = Tabs[i];
+            var url = tab.Model.Uri?.AbsoluteUri ?? "about:blank";
+            list.Add(new SessionTabSnapshot(
+                tab.Id,
+                url,
+                tab.Title,
+                i,
+                tab.IsPinned,
+                tab.IsActive));
         }
+
+        return list;
     }
 }
