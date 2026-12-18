@@ -23,3 +23,7 @@
 ## ADR-006: Lean Phase 1 LCC Scope
 - **Date:** 2026-12-19 | **Status:** Approved
 - **Decision:** Milestone 7 delivers typed JSON config defaults, `feature_flags` registry, read-only diagnostics, and append-only `audit_logs`. Full Argon2id + TOTP MFA + RBAC auth moves to Phase 2 so v1.0 stability ships first.
+
+## ADR-007: Proprietary License & Azure Artifact Signing
+- **Date:** 2026-12-19 | **Status:** Approved
+- **Decision:** Lock Lightbringer Browser as a Proprietary / All Rights Reserved project (`LICENSE` + private repository, compiled binaries governed by `EULA.md`) and use **Azure Artifact Signing** ($9.99/mo Basic) for Authenticode + RFC 3161 timestamping instead of SignPath Foundation OSS.

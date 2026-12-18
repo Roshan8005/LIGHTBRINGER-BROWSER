@@ -1,0 +1,21 @@
+LIGHTBRINGER BROWSER — PROPRIETARY LICENSE
+
+Copyright (c) 2026 Roshan Kumar Sah. All rights reserved.
+
+This software and its associated source code, documentation, and assets
+("Software") are the proprietary and confidential property of Roshan Kumar Sah.
+
+1. No Permission to Copy, Modify, or Redistribute Source Code:
+   Except as expressly authorized in writing by Roshan Kumar Sah, you may NOT
+   copy, modify, merge, publish, distribute, sublicense, sell, or reverse-engineer
+   any portion of the Software's source code.
+
+2. Compiled End-User Binaries:
+   End users are permitted solely to install and execute officially distributed
+   compiled binaries of Lightbringer Browser in accordance with the separate
+   End-User License Agreement (EULA.md).
+
+3. Third-Party Components:
+   Third-party libraries bundled with the compiled application remain subject to
+   their respective open-source or vendor licenses as listed in
+   THIRD_PARTY_NOTICES.md.
