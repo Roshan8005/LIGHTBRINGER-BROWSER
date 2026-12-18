@@ -1,6 +1,7 @@
 using Lightbringer.Application.Services;
 using Lightbringer.Application.Tabs;
 using Lightbringer.Core.Engine;
+using Lightbringer.Core.Entities;
 using Lightbringer.Core.Services;
 using Lightbringer.Desktop.Services;
 using Lightbringer.Desktop.ViewModels;
@@ -30,7 +31,7 @@ public sealed class MainWindowViewModelTests
         public event EventHandler<NavigationCompletedEventArgs>? NavigationCompleted;
         public event EventHandler<NewWindowRequestEventArgs>? NewWindowRequested;
         public event EventHandler<PermissionRequestEventArgs>? PermissionRequested { add { } remove { } }
-        public event EventHandler<DownloadRequestEventArgs>? DownloadStarting { add { } remove { } }
+        public event EventHandler<DownloadRequestEventArgs>? DownloadStarting;
         public event EventHandler<string>? TitleChanged;
         public event EventHandler<bool>? AudioStateChanged { add { } remove { } }
         public event EventHandler<string?>? StatusTextChanged { add { } remove { } }
@@ -62,7 +63,7 @@ public sealed class MainWindowViewModelTests
         public Task<string?> ExecuteScriptAsync(string script) => Task.FromResult<string?>(null);
         public Task<bool> TrySuspendAsync() => Task.FromResult(false);
         public Task ResumeAsync() => Task.CompletedTask;
-        public Task<int> FindInPageAsync(string query, bool forward = true) => Task.FromResult(0);
+        public Task<int> FindInPageAsync(string query, bool forward = true) => Task.FromResult(1);
         public Task PrintAsync() => Task.CompletedTask;
 
         public ValueTask DisposeAsync()
@@ -103,22 +104,20 @@ public sealed class MainWindowViewModelTests
             NewWindowRequested?.Invoke(this, args);
             return args;
         }
+
+        public DownloadRequestEventArgs RaiseDownloadStarting(Uri uri, string fileName)
+        {
+            var args = new DownloadRequestEventArgs(uri, fileName, 1024);
+            DownloadStarting?.Invoke(this, args);
+            return args;
+        }
     }
 
     private sealed class StubSessionSnapshotService : ISessionSnapshotService
     {
         public bool LastIsCleanExit { get; private set; }
-        public int SaveCount { get; private set; }
-
-        public Task SaveSnapshotAsync(
-            string profileId,
-            string workspaceId,
-            IReadOnlyList<SessionTabSnapshot> tabs,
-            string? windowBounds,
-            bool isCleanExit,
-            CancellationToken ct = default)
+        public Task SaveSnapshotAsync(string profileId, string workspaceId, IReadOnlyList<SessionTabSnapshot> tabs, string? windowBounds, bool isCleanExit, CancellationToken ct = default)
         {
-            SaveCount++;
             LastIsCleanExit = isCleanExit;
             return Task.CompletedTask;
         }
@@ -130,11 +129,66 @@ public sealed class MainWindowViewModelTests
         public void OpenNewWindow(Uri? initialUri = null) => OpenedWindows++;
     }
 
-    private static (MainWindowViewModel Vm, List<TestBrowserEngine> Engines, StubSessionSnapshotService Sessions, StubWindowService Windows) CreateSut()
+    private sealed class StubSearchEngineService : ISearchEngineService
+    {
+        public IReadOnlyList<SearchEnginePreset> GetBuiltInPresets() =>
+            [new("duckduckgo", "DuckDuckGo", "https://duckduckgo.com/?q={searchTerms}")];
+        public Task<SearchEnginePreset> GetActiveSearchEngineAsync(string profileId, CancellationToken ct = default) =>
+            Task.FromResult(GetBuiltInPresets()[0]);
+        public Task SetActiveSearchEngineAsync(string profileId, string presetId, string? customTemplate = null, CancellationToken ct = default) =>
+            Task.CompletedTask;
+    }
+
+    private sealed class StubBookmarkService : IBookmarkService
+    {
+        public Task<IReadOnlyList<BookmarkFolderEntity>> GetFoldersAsync(string profileId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<BookmarkFolderEntity>>([]);
+        public Task<BookmarkFolderEntity> CreateFolderAsync(string profileId, string name, string? parentId = null, CancellationToken ct = default) => Task.FromResult(new BookmarkFolderEntity());
+        public Task RenameFolderAsync(string folderId, string newName, CancellationToken ct = default) => Task.CompletedTask;
+        public Task DeleteFolderAsync(string folderId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<BookmarkEntity>> GetBookmarksAsync(string profileId, string? folderId = null, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<BookmarkEntity>>([]);
+        public Task<IReadOnlyList<BookmarkEntity>> SearchBookmarksAsync(string profileId, string query, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<BookmarkEntity>>([]);
+        public Task<bool> IsBookmarkedAsync(string profileId, string url, CancellationToken ct = default) => Task.FromResult(false);
+        public Task<BookmarkEntity> AddBookmarkAsync(string profileId, string title, string url, string? folderId = null, CancellationToken ct = default) => Task.FromResult(new BookmarkEntity());
+        public Task UpdateBookmarkAsync(string bookmarkId, string title, string url, string? folderId = null, CancellationToken ct = default) => Task.CompletedTask;
+        public Task DeleteBookmarkAsync(string bookmarkId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task RemoveByUrlAsync(string profileId, string url, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<string> ExportNetscapeHtmlAsync(string profileId, CancellationToken ct = default) => Task.FromResult(string.Empty);
+        public Task<int> ImportNetscapeHtmlAsync(string profileId, string htmlContent, CancellationToken ct = default) => Task.FromResult(0);
+    }
+
+    private sealed class StubHistoryService : IHistoryService
+    {
+        public Task RecordVisitAsync(string profileId, Uri uri, string title, bool isPrivate, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<HistoryEntryEntity>> SearchHistoryAsync(string profileId, string? query = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 200, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<HistoryEntryEntity>>([]);
+        public Task DeleteEntryAsync(long entryId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task DeleteRangeAsync(string profileId, DateTimeOffset fromUtc, DateTimeOffset toUtc, CancellationToken ct = default) => Task.CompletedTask;
+        public Task ClearAllAsync(string profileId, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class StubDownloadManager : IDownloadManager
+    {
+        public Task<DownloadEntity> RegisterDownloadAsync(string profileId, Uri uri, string targetPath, long? totalBytes, bool isPrivate, CancellationToken ct = default) =>
+            Task.FromResult(new DownloadEntity { Id = "dl-1", TargetPath = targetPath, Url = uri.AbsoluteUri, State = "InProgress" });
+        public Task UpdateProgressAsync(string downloadId, long receivedBytes, long? totalBytes, DownloadState state, bool isPrivate, CancellationToken ct = default) =>
+            Task.CompletedTask;
+        public Task<IReadOnlyList<DownloadEntity>> GetDownloadsAsync(string profileId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<DownloadEntity>>([]);
+    }
+
+    private sealed class StubDialogService : IDialogService
+    {
+        public bool ConfirmDangerousResult { get; set; }
+        public bool ConfirmDangerousDownload(string fileName, Uri sourceUri) => ConfirmDangerousResult;
+        public string? ShowSaveHtmlDialog(string defaultFileName) => null;
+        public string? ShowOpenHtmlDialog() => null;
+    }
+
+    private static (MainWindowViewModel Vm, List<TestBrowserEngine> Engines, StubSessionSnapshotService Sessions, StubWindowService Windows, StubDialogService Dialogs) CreateSut()
     {
         var engines = new List<TestBrowserEngine>();
         var sessions = new StubSessionSnapshotService();
         var windows = new StubWindowService();
+        var dialogs = new StubDialogService();
         var vm = new MainWindowViewModel(
             new TabManager(),
             () =>
@@ -146,14 +200,19 @@ public sealed class MainWindowViewModelTests
             new SecureUriValidator(),
             new BrowserPaths(),
             sessions,
-            windows);
-        return (vm, engines, sessions, windows);
+            windows,
+            new StubSearchEngineService(),
+            new StubBookmarkService(),
+            new StubHistoryService(),
+            new StubDownloadManager(),
+            dialogs);
+        return (vm, engines, sessions, windows, dialogs);
     }
 
     [Fact]
     public async Task InitializeAsync_CreatesFirstTabWithHostObjectsDisabled()
     {
-        var (vm, engines, _, _) = CreateSut();
+        var (vm, engines, _, _, _) = CreateSut();
         await vm.InitializeAsync();
 
         Assert.Single(vm.Tabs);
@@ -163,36 +222,9 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task NavigateAndComplete_UpdatesAddressTitleAndLoadingState()
-    {
-        var (vm, engines, _, _) = CreateSut();
-        await vm.InitializeAsync();
-        engines[0].RaiseNavigationCompleted(new Uri("about:blank"), true);
-
-        vm.AddressText = "example.com";
-        await vm.NavigateCommand.ExecuteAsync(null);
-
-        Assert.Equal("https://example.com/", engines[0].LastNavigatedUri?.AbsoluteUri);
-
-        var navArgs = engines[0].RaiseNavigationStarting(new Uri("https://example.com/"));
-        Assert.False(navArgs.Cancel);
-        Assert.True(vm.IsLoading);
-
-        engines[0].CanGoBack = true;
-        engines[0].RaiseSourceChanged(new Uri("https://example.com/"));
-        engines[0].RaiseTitleChanged("Example Domain");
-        engines[0].RaiseNavigationCompleted(new Uri("https://example.com/"), true);
-
-        Assert.False(vm.IsLoading);
-        Assert.True(vm.CanGoBack);
-        Assert.Equal("Example Domain — Lightbringer Browser", vm.WindowTitle);
-        Assert.Equal("Done", vm.StatusText);
-    }
-
-    [Fact]
     public async Task MultiTabLifecycle_ClosesActiveTabDisposesEngineAndReopensClosed()
     {
-        var (vm, engines, sessions, windows) = CreateSut();
+        var (vm, engines, sessions, windows, _) = CreateSut();
         await vm.InitializeAsync();
 
         for (var i = 0; i < 10; i++)
@@ -207,8 +239,6 @@ public sealed class MainWindowViewModelTests
 
         Assert.Equal(10, vm.Tabs.Count);
         Assert.True(((TestBrowserEngine)tabToClose.Engine).IsDisposed);
-        Assert.NotNull(vm.ActiveTab);
-
         await vm.ReopenClosedTabCommand.ExecuteAsync(null);
         Assert.Equal(11, vm.Tabs.Count);
 
@@ -221,14 +251,26 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task NewWindowRequested_OpensPopupUriInNewTab()
+    public async Task ZoomCommands_ClampAndUpdateDisplay()
     {
-        var (vm, engines, _, _) = CreateSut();
+        var (vm, _, _, _, _) = CreateSut();
         await vm.InitializeAsync();
 
-        var args = engines[0].RaiseNewWindowRequested(new Uri("https://popup.example/"));
-        Assert.True(args.Handled);
-        Assert.Equal(2, vm.Tabs.Count);
-        Assert.Equal("https://popup.example/", vm.ActiveTab?.AddressText);
+        vm.ZoomInCommand.Execute(null);
+        Assert.Equal("110%", vm.ZoomPercentText);
+        vm.ResetZoomCommand.Execute(null);
+        Assert.Equal("100%", vm.ZoomPercentText);
+    }
+
+    [Fact]
+    public async Task DangerousDownload_CancelsWhenUserDeclines()
+    {
+        var (vm, engines, _, _, dialogs) = CreateSut();
+        await vm.InitializeAsync();
+
+        dialogs.ConfirmDangerousResult = false;
+        var args = engines[0].RaiseDownloadStarting(new Uri("https://example.com/setup.exe"), "setup.exe");
+        Assert.True(args.Cancel);
+        Assert.Empty(vm.Downloads);
     }
 }

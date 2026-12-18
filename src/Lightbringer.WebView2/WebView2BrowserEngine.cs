@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using Lightbringer.Core.Engine;
 using Microsoft.Extensions.Logging;
@@ -50,7 +51,7 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         {
             if (_initialized)
             {
-                _webView.ZoomFactor = value;
+                _webView.ZoomFactor = Math.Clamp(value, 0.25, 5.0);
             }
         }
     }
@@ -194,15 +195,19 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         return Task.CompletedTask;
     }
 
-    public Task<int> FindInPageAsync(string query, bool forward = true)
+    public async Task<int> FindInPageAsync(string query, bool forward = true)
     {
         EnsureInitialized();
         if (string.IsNullOrEmpty(query))
         {
-            return Task.FromResult(0);
+            return 0;
         }
 
-        return Task.FromResult(0);
+        var jsonQuery = JsonSerializer.Serialize(query);
+        var backwards = forward ? "false" : "true";
+        var result = await _webView.CoreWebView2.ExecuteScriptAsync(
+            $"window.find({jsonQuery}, false, {backwards}, true, false, true, false)");
+        return string.Equals(result, "true", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
     }
 
     public async Task PrintAsync()
@@ -313,9 +318,11 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         }
 
         var suggestedName = Path.GetFileName(e.ResultFilePath);
-        var args = new DownloadRequestEventArgs(uri, suggestedName, (long?)e.DownloadOperation.TotalBytesToReceive);
+        var handle = new WebView2DownloadHandle(e.DownloadOperation, uri);
+        var args = new DownloadRequestEventArgs(uri, suggestedName, (long?)e.DownloadOperation.TotalBytesToReceive, handle);
         DownloadStarting?.Invoke(this, args);
 
+        e.Handled = args.Handled;
         if (args.Cancel)
         {
             e.Cancel = true;
@@ -326,6 +333,39 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         {
             e.ResultFilePath = args.TargetPath;
         }
+    }
+
+    private sealed class WebView2DownloadHandle : IDownloadHandle
+    {
+        private readonly CoreWebView2DownloadOperation _op;
+
+        public WebView2DownloadHandle(CoreWebView2DownloadOperation op, Uri uri)
+        {
+            _op = op;
+            Uri = uri;
+            _op.BytesReceivedChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
+            _op.StateChanged += (_, _) => Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        public Uri Uri { get; }
+        public string TargetPath => _op.ResultFilePath;
+        public long? TotalBytes => (long?)_op.TotalBytesToReceive;
+        public long ReceivedBytes => _op.BytesReceived;
+        public bool CanPause => _op.CanResume;
+
+        public DownloadState State => _op.State switch
+        {
+            CoreWebView2DownloadState.InProgress => DownloadState.InProgress,
+            CoreWebView2DownloadState.Completed => DownloadState.Completed,
+            _ => _op.InterruptReason == CoreWebView2DownloadInterruptReason.UserCanceled
+                ? DownloadState.Cancelled
+                : DownloadState.Interrupted
+        };
+
+        public event EventHandler? Changed;
+        public void Cancel() => _op.Cancel();
+        public void Pause() => _op.Pause();
+        public void Resume() => _op.Resume();
     }
 
     private void OnCoreDocumentTitleChanged(object? sender, object e)

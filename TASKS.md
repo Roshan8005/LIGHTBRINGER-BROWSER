@@ -5,7 +5,7 @@
 | M0 | Repository Init & Blueprint | P0 | COMPLETED | None | `dotnet build` & empty xUnit pass in GitHub Actions |
 | M1 | Main Browser Shell | P0 | COMPLETED | M0 | App launches, loads HTTPS sites, handles network errors cleanly |
 | M2 | Tabs & Windows | P0 | COMPLETED | M1 | 10+ tabs stable; closing active tab selects neighbor without leak |
-| M3 | Essential Browsing | P0 | TODO | M2 | Bookmarks/history/downloads CRUD persisted; cancel & progress work |
+| M3 | Essential Browsing | P0 | COMPLETED | M2 | Bookmarks/history/downloads CRUD persisted; cancel & progress work |
 | M4 | Profile Isolation | P0 | TODO | M3 | Integration test proves zero cookie/storage overlap across profiles |
 | M5 | Privacy & Permissions | P0 | TODO | M4 | Private mode writes 0 SQLite rows; temp folder deleted on close/restart |
 | M6 | UI, Themes & Workspaces | P1 | TODO | M5 | Keyboard nav works; DPI 100%/125%/150% clean; Light/Dark/System |

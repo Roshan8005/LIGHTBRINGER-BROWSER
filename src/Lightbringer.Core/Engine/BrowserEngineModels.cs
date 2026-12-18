@@ -102,18 +102,35 @@ public sealed class PermissionRequestEventArgs : EventArgs
     public PermissionDecision Decision { get; set; } = PermissionDecision.Default;
 }
 
+public interface IDownloadHandle
+{
+    Uri Uri { get; }
+    string TargetPath { get; }
+    long? TotalBytes { get; }
+    long ReceivedBytes { get; }
+    DownloadState State { get; }
+    bool CanPause { get; }
+    event EventHandler? Changed;
+    void Cancel();
+    void Pause();
+    void Resume();
+}
+
 public sealed class DownloadRequestEventArgs : EventArgs
 {
-    public DownloadRequestEventArgs(Uri uri, string suggestedFileName, long? totalBytes = null)
+    public DownloadRequestEventArgs(Uri uri, string suggestedFileName, long? totalBytes = null, IDownloadHandle? handle = null)
     {
         Uri = uri;
         SuggestedFileName = suggestedFileName;
         TotalBytes = totalBytes;
+        Handle = handle;
     }
 
     public Uri Uri { get; }
     public string SuggestedFileName { get; }
     public long? TotalBytes { get; }
+    public IDownloadHandle? Handle { get; }
     public bool Cancel { get; set; }
+    public bool Handled { get; set; }
     public string? TargetPath { get; set; }
 }

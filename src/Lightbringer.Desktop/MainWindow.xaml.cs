@@ -62,6 +62,16 @@ public partial class MainWindow : Window
             AddressBar.SelectAll();
             e.Handled = true;
         }
+        else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            _viewModel.ToggleFindBarCommand.Execute(null);
+            if (_viewModel.IsFindBarOpen)
+            {
+                FindBox.Focus();
+                FindBox.SelectAll();
+            }
+            e.Handled = true;
+        }
     }
 
     private async void TabItem_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)

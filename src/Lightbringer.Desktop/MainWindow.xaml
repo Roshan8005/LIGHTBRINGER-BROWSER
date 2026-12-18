@@ -12,13 +12,13 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
         <Style x:Key="NavButtonStyle" TargetType="Button">
-            <Setter Property="Width" Value="34" />
-            <Setter Property="Height" Value="32" />
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="30" />
             <Setter Property="Margin" Value="0,0,4,0" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="#e2e8f0" />
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="14" />
             <Setter Property="Cursor" Value="Hand" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
@@ -60,11 +60,24 @@
         <KeyBinding Key="F5" Command="{Binding ReloadOrStopCommand}" />
         <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding GoBackCommand}" />
         <KeyBinding Key="Right" Modifiers="Alt" Command="{Binding GoForwardCommand}" />
+        <KeyBinding Key="D" Modifiers="Ctrl" Command="{Binding ToggleBookmarkCommand}" />
+        <KeyBinding Key="O" Modifiers="Ctrl+Shift" Command="{Binding ToggleBookmarksPanelCommand}" />
+        <KeyBinding Key="H" Modifiers="Ctrl" Command="{Binding ToggleHistoryPanelCommand}" />
+        <KeyBinding Key="J" Modifiers="Ctrl" Command="{Binding ToggleDownloadsPanelCommand}" />
+        <KeyBinding Key="OemPlus" Modifiers="Ctrl" Command="{Binding ZoomInCommand}" />
+        <KeyBinding Key="Add" Modifiers="Ctrl" Command="{Binding ZoomInCommand}" />
+        <KeyBinding Key="OemMinus" Modifiers="Ctrl" Command="{Binding ZoomOutCommand}" />
+        <KeyBinding Key="Subtract" Modifiers="Ctrl" Command="{Binding ZoomOutCommand}" />
+        <KeyBinding Key="D0" Modifiers="Ctrl" Command="{Binding ResetZoomCommand}" />
+        <KeyBinding Key="NumPad0" Modifiers="Ctrl" Command="{Binding ResetZoomCommand}" />
+        <KeyBinding Key="P" Modifiers="Ctrl" Command="{Binding PrintCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding CloseFindBarCommand}" />
     </Window.InputBindings>
 
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="38" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="2" />
             <RowDefinition Height="*" />
@@ -80,9 +93,7 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <ScrollViewer Grid.Column="0"
-                              HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Disabled">
+                <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="TabStrip" ItemsSource="{Binding Tabs}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -117,26 +128,14 @@
                                     </Border.Style>
                                     <Border.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="Duplicate Tab"
-                                                      Command="{Binding DuplicateTabCommand}"
-                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                            <MenuItem Header="Pin / Unpin Tab"
-                                                      Command="{Binding TogglePinTabCommand}"
-                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                            <MenuItem Header="Mute / Unmute Tab"
-                                                      Command="{Binding ToggleMuteTabCommand}"
-                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <MenuItem Header="Duplicate Tab" Command="{Binding DuplicateTabCommand}" CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <MenuItem Header="Pin / Unpin Tab" Command="{Binding TogglePinTabCommand}" CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <MenuItem Header="Mute / Unmute Tab" Command="{Binding ToggleMuteTabCommand}" CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                             <Separator />
-                                            <MenuItem Header="Move Left"
-                                                      Command="{Binding MoveTabLeftCommand}"
-                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
-                                            <MenuItem Header="Move Right"
-                                                      Command="{Binding MoveTabRightCommand}"
-                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <MenuItem Header="Move Left" Command="{Binding MoveTabLeftCommand}" CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <MenuItem Header="Move Right" Command="{Binding MoveTabRightCommand}" CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                             <Separator />
-                                            <MenuItem Header="Close Tab"
-                                                      Command="{Binding CloseTabCommand}"
-                                                      CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                            <MenuItem Header="Close Tab" Command="{Binding CloseTabCommand}" CommandParameter="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
                                         </ContextMenu>
                                     </Border.ContextMenu>
 
@@ -148,22 +147,10 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <!-- Loading indicator dot -->
-                                        <Ellipse Grid.Column="0"
-                                                 Width="7"
-                                                 Height="7"
-                                                 Fill="#38bdf8"
-                                                 Margin="0,0,6,0"
-                                                 VerticalAlignment="Center"
+                                        <Ellipse Grid.Column="0" Width="7" Height="7" Fill="#38bdf8" Margin="0,0,6,0" VerticalAlignment="Center"
                                                  Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
 
-                                        <!-- Title (or compact pinned label) -->
-                                        <TextBlock Grid.Column="1"
-                                                   Text="{Binding Title}"
-                                                   Foreground="#e2e8f0"
-                                                   FontSize="12"
-                                                   VerticalAlignment="Center"
-                                                   TextTrimming="CharacterEllipsis">
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" Foreground="#e2e8f0" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Style.Triggers>
@@ -175,17 +162,10 @@
                                             </TextBlock.Style>
                                         </TextBlock>
 
-                                        <!-- Muted badge -->
-                                        <TextBlock Grid.Column="2"
-                                                   Text="🔇"
-                                                   FontSize="11"
-                                                   Margin="4,0,2,0"
-                                                   VerticalAlignment="Center"
+                                        <TextBlock Grid.Column="2" Text="🔇" FontSize="11" Margin="4,0,2,0" VerticalAlignment="Center"
                                                    Visibility="{Binding IsMuted, Converter={StaticResource BoolToVisibility}}" />
 
-                                        <!-- Close button (hidden when pinned) -->
-                                        <Button Grid.Column="3"
-                                                Content="✕"
+                                        <Button Grid.Column="3" Content="✕"
                                                 Command="{Binding DataContext.CloseTabCommand, ElementName=TabStrip}"
                                                 CommandParameter="{Binding}">
                                             <Button.Style>
@@ -205,23 +185,8 @@
                     </ItemsControl>
                 </ScrollViewer>
 
-                <Button Grid.Column="1"
-                        Content="+"
-                        ToolTip="New Tab (Ctrl+T)"
-                        Command="{Binding NewTabCommand}"
-                        Style="{StaticResource NavButtonStyle}"
-                        Width="30"
-                        Height="28"
-                        Margin="4,0,2,2" />
-
-                <Button Grid.Column="2"
-                        Content="⊞"
-                        ToolTip="New Window (Ctrl+N)"
-                        Command="{Binding NewWindowCommand}"
-                        Style="{StaticResource NavButtonStyle}"
-                        Width="30"
-                        Height="28"
-                        Margin="0,0,0,2" />
+                <Button Grid.Column="1" Content="+" ToolTip="New Tab (Ctrl+T)" Command="{Binding NewTabCommand}" Style="{StaticResource NavButtonStyle}" Width="30" Height="28" Margin="4,0,2,2" />
+                <Button Grid.Column="2" Content="⊞" ToolTip="New Window (Ctrl+N)" Command="{Binding NewWindowCommand}" Style="{StaticResource NavButtonStyle}" Width="30" Height="28" Margin="0,0,0,2" />
             </Grid>
         </Border>
 
@@ -234,75 +199,181 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Button Grid.Column="0"
-                        Content="←"
-                        ToolTip="Back (Alt+Left)"
-                        Command="{Binding GoBackCommand}"
-                        Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="0" Content="←" ToolTip="Back (Alt+Left)" Command="{Binding GoBackCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="1" Content="→" ToolTip="Forward (Alt+Right)" Command="{Binding GoForwardCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="2" Content="{Binding ReloadOrStopGlyph}" ToolTip="{Binding ReloadOrStopTooltip}" Command="{Binding ReloadOrStopCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="3" Content="⌂" ToolTip="Home" Command="{Binding HomeCommand}" Style="{StaticResource NavButtonStyle}" />
 
-                <Button Grid.Column="1"
-                        Content="→"
-                        ToolTip="Forward (Alt+Right)"
-                        Command="{Binding GoForwardCommand}"
-                        Style="{StaticResource NavButtonStyle}" />
-
-                <Button Grid.Column="2"
-                        Content="{Binding ReloadOrStopGlyph}"
-                        ToolTip="{Binding ReloadOrStopTooltip}"
-                        Command="{Binding ReloadOrStopCommand}"
-                        Style="{StaticResource NavButtonStyle}" />
-
-                <Button Grid.Column="3"
-                        Content="⌂"
-                        ToolTip="Home"
-                        Command="{Binding HomeCommand}"
-                        Style="{StaticResource NavButtonStyle}" />
-
-                <Border Grid.Column="4"
-                        Background="#0f172a"
-                        BorderBrush="#334155"
-                        BorderThickness="1"
-                        CornerRadius="6"
-                        Margin="4,0,0,0"
-                        Padding="10,0">
-                    <TextBox x:Name="AddressBar"
-                             Text="{Binding AddressText, UpdateSourceTrigger=PropertyChanged}"
-                             Background="Transparent"
-                             Foreground="#f8fafc"
-                             CaretBrush="#f8fafc"
-                             BorderThickness="0"
-                             VerticalContentAlignment="Center"
-                             FontSize="13.5"
-                             Height="30">
-                        <TextBox.InputBindings>
-                            <KeyBinding Key="Return" Command="{Binding NavigateCommand}" />
-                        </TextBox.InputBindings>
-                    </TextBox>
+                <Border Grid.Column="4" Background="#0f172a" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Margin="4,0,8,0" Padding="10,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="AddressBar" Grid.Column="0"
+                                 Text="{Binding AddressText, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="Transparent" Foreground="#f8fafc" CaretBrush="#f8fafc" BorderThickness="0"
+                                 VerticalContentAlignment="Center" FontSize="13.5" Height="30">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Return" Command="{Binding NavigateCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Grid.Column="1" Content="{Binding BookmarkStarGlyph}" ToolTip="Bookmark this page (Ctrl+D)"
+                                Command="{Binding ToggleBookmarkCommand}" Style="{StaticResource NavButtonStyle}" Width="28" Height="28" Margin="0" />
+                    </Grid>
                 </Border>
+
+                <ComboBox Grid.Column="5" Width="110" Height="28" Margin="0,0,6,0"
+                          ItemsSource="{Binding SearchEnginePresets}"
+                          SelectedItem="{Binding SelectedSearchEngine}"
+                          DisplayMemberPath="Name"
+                          ToolTip="Default Search Engine" />
+
+                <Button Grid.Column="6" Content="★" ToolTip="Bookmarks (Ctrl+Shift+O)" Command="{Binding ToggleBookmarksPanelCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="7" Content="◷" ToolTip="History (Ctrl+H)" Command="{Binding ToggleHistoryPanelCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="8" Content="↓" ToolTip="Downloads (Ctrl+J)" Command="{Binding ToggleDownloadsPanelCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="9" Content="🔍" ToolTip="Find in Page (Ctrl+F)" Command="{Binding ToggleFindBarCommand}" Style="{StaticResource NavButtonStyle}" Margin="0" />
             </Grid>
         </Border>
 
+        <!-- Find in Page Bar -->
+        <Border Grid.Row="2" Background="#162032" BorderBrush="#334155" BorderThickness="0,0,0,1" Padding="10,4"
+                Visibility="{Binding IsFindBarOpen, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Find:" Foreground="#cbd5e1" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" />
+                <TextBox x:Name="FindBox" Width="220" Height="26" Text="{Binding FindQuery, UpdateSourceTrigger=PropertyChanged}"
+                         Background="#0f172a" Foreground="#f8fafc" BorderBrush="#334155" Padding="6,2" VerticalContentAlignment="Center">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Return" Command="{Binding FindNextCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+                <Button Content="↑" ToolTip="Previous" Command="{Binding FindPreviousCommand}" Style="{StaticResource NavButtonStyle}" Margin="6,0,2,0" Height="26" />
+                <Button Content="↓" ToolTip="Next" Command="{Binding FindNextCommand}" Style="{StaticResource NavButtonStyle}" Height="26" />
+                <TextBlock Text="{Binding FindStatusText}" Foreground="#94a3b8" VerticalAlignment="Center" Margin="8,0" FontSize="12" />
+                <Button Content="✕" ToolTip="Close (Esc)" Command="{Binding CloseFindBarCommand}" Style="{StaticResource NavButtonStyle}" Height="26" />
+            </StackPanel>
+        </Border>
+
         <!-- Loading Indicator -->
-        <ProgressBar Grid.Row="2"
-                     IsIndeterminate="True"
-                     Height="2"
-                     Background="#1e293b"
-                     Foreground="#38bdf8"
-                     BorderThickness="0"
+        <ProgressBar Grid.Row="3" IsIndeterminate="True" Height="2" Background="#1e293b" Foreground="#38bdf8" BorderThickness="0"
                      Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
 
-        <!-- WebView2 Host -->
-        <ContentControl x:Name="BrowserHost" Grid.Row="3" />
+        <!-- WebView2 Host + Side Drawer -->
+        <Grid Grid.Row="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <ContentControl x:Name="BrowserHost" Grid.Column="0" />
+
+            <Border Grid.Column="1" Width="340" Background="#1e293b" BorderBrush="#334155" BorderThickness="1,0,0,0"
+                    Visibility="{Binding IsDrawerOpen, Converter={StaticResource BoolToVisibility}}">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Bookmarks Drawer -->
+                    <StackPanel Grid.Row="0" Visibility="{Binding IsBookmarksDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
+                            <TextBlock Text="Bookmarks" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                            <Button Content="Import HTML" Command="{Binding ImportBookmarksCommand}" Padding="8,4" Margin="0,0,6,0" />
+                            <Button Content="Export HTML" Command="{Binding ExportBookmarksCommand}" Padding="8,4" />
+                        </StackPanel>
+                        <TextBox Text="{Binding BookmarkSearchQuery, UpdateSourceTrigger=PropertyChanged}" Height="28" Padding="6,2" Margin="0,0,0,8"
+                                 Background="#0f172a" Foreground="#f8fafc" BorderBrush="#334155" VerticalContentAlignment="Center" />
+                    </StackPanel>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Bookmarks}" Background="Transparent" BorderThickness="0"
+                             Visibility="{Binding IsBookmarksDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                    <Button DockPanel.Dock="Right" Content="✕"
+                                            Command="{Binding DataContext.DeleteBookmarkCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
+                                    <Button Content="{Binding Title}" HorizontalContentAlignment="Left" Background="Transparent" Foreground="#e2e8f0" BorderThickness="0"
+                                            Command="{Binding DataContext.OpenBookmarkCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}" Cursor="Hand" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- History Drawer -->
+                    <StackPanel Grid.Row="0" Visibility="{Binding IsHistoryDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
+                            <TextBlock Text="History" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                        </DockPanel>
+                        <Button Content="Clear All History" Command="{Binding ClearHistoryCommand}" Padding="8,4" Margin="0,0,0,8" HorizontalAlignment="Left" />
+                        <TextBox Text="{Binding HistorySearchQuery, UpdateSourceTrigger=PropertyChanged}" Height="28" Padding="6,2" Margin="0,0,0,8"
+                                 Background="#0f172a" Foreground="#f8fafc" BorderBrush="#334155" VerticalContentAlignment="Center" />
+                    </StackPanel>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding HistoryEntries}" Background="Transparent" BorderThickness="0"
+                             Visibility="{Binding IsHistoryDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                    <Button DockPanel.Dock="Right" Content="✕"
+                                            Command="{Binding DataContext.DeleteHistoryEntryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
+                                    <Button Content="{Binding Title}" HorizontalContentAlignment="Left" Background="Transparent" Foreground="#e2e8f0" BorderThickness="0"
+                                            Command="{Binding DataContext.OpenHistoryEntryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}" Cursor="Hand" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- Downloads Drawer -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,8" Visibility="{Binding IsDownloadsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
+                        <TextBlock Text="Downloads" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                    </DockPanel>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Downloads}" Background="Transparent" BorderThickness="0"
+                             Visibility="{Binding IsDownloadsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#0f172a" CornerRadius="6" Padding="8" Margin="0,0,0,6">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding FileName}" Foreground="#f8fafc" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ProgressText}" Foreground="#94a3b8" FontSize="11" Margin="0,2,0,4" />
+                                        <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Height="4"
+                                                     Visibility="{Binding IsInProgress, Converter={StaticResource BoolToVisibility}}" Margin="0,0,0,4" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Cancel" Command="{Binding CancelCommand}" Padding="6,2" Margin="0,0,4,0"
+                                                    Visibility="{Binding IsInProgress, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Content="Open" Command="{Binding OpenFileCommand}" Padding="6,2" Margin="0,0,4,0"
+                                                    Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Content="Show in Folder" Command="{Binding RevealInExplorerCommand}" Padding="6,2" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
+            </Border>
+        </Grid>
 
         <!-- Status Bar -->
-        <Border Grid.Row="4" Background="#1e293b" BorderBrush="#334155" BorderThickness="0,1,0,0" Padding="10,0">
-            <TextBlock Text="{Binding StatusText}"
-                       Foreground="#94a3b8"
-                       FontSize="11.5"
-                       VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis" />
+        <Border Grid.Row="5" Background="#1e293b" BorderBrush="#334155" BorderThickness="0,1,0,0" Padding="10,0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding ZoomPercentText}" Foreground="#94a3b8" FontSize="11.5" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <TextBlock Text="{Binding StatusText}" Foreground="#94a3b8" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
         </Border>
     </Grid>
 </Window>
