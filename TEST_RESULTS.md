@@ -1,0 +1,13 @@
+# TEST_RESULTS.md — Real Verification Evidence
+
+## Milestone M0 (`feature/m0-init`) — 2026-12-19
+- **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
+- **Vulnerability Check (`dotnet list Lightbringer.sln package --vulnerable --include-transitive`):**
+  - 0 vulnerable packages across all 9 projects (`Core`, `Application`, `Storage`, `WebView2`, `Admin`, `Desktop`, `UnitTests`, `Integration`, `UITests`).
+- **Release Build (`dotnet build Lightbringer.sln -c Release --no-restore`):**
+  - **Result:** `Build succeeded. 0 Warning(s), 0 Error(s)` (13.16s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **13 passed**, 0 failed (2.26s) — `SecureUriValidatorTests` (navigation/external URI scheme enforcement, address normalization, `AreHostObjectsAllowed` default false).
+  - `Lightbringer.Integration`: **1 passed**, 0 failed (4.95s) — `LightbringerDbContextTests` (SQLite WAL mode, `PRAGMA foreign_keys = ON`, profile + workspace persistence).
+  - `Lightbringer.UITests`: **1 passed**, 0 failed (2.92s) — `SmokeTests.MainWindowViewModel_HasExpectedDefaults`.
+  - **Total:** **15 passed**, 0 failed.

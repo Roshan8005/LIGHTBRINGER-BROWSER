@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Lightbringer.UnitTests</RootNamespace>
+    <AssemblyName>Lightbringer.UnitTests</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Lightbringer.Core\Lightbringer.Core.csproj" />
+    <ProjectReference Include="..\..\src\Lightbringer.Application\Lightbringer.Application.csproj" />
+    <ProjectReference Include="..\..\src\Lightbringer.Admin\Lightbringer.Admin.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+</Project>

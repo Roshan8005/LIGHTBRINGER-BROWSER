@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Lightbringer.Core</RootNamespace>
+    <AssemblyName>Lightbringer.Core</AssemblyName>
+  </PropertyGroup>
+</Project>
