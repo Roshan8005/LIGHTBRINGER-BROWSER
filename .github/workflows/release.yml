@@ -30,8 +30,8 @@ jobs:
           dotnet tool install -g vpk
           $VER = "${{ github.ref_name }}".TrimStart('v')
           vpk pack --packId LightbringerBrowser --packVersion $VER --packDir ./publish/win-x64 --mainExe Lightbringer.Desktop.exe --outputDir ./releases
-      - name: Sign Artifacts (Configure SignPath Foundation or Azure Artifact Signing)
-        run: echo "Insert SignPath action or Azure Artifact Signing CLI step here"
+      - name: Sign Artifacts (SignPath Foundation — Free OSS OV Code Signing)
+        run: echo "Submit signed artifacts via SignPath Foundation GitHub Action with RFC 3161 timestamp here"
       - name: Generate SHA-256 Checksums
         shell: pwsh
         run: |

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Lightbringer.Desktop</RootNamespace>
+    <AssemblyName>Lightbringer.Desktop</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>Lightbringer.Desktop.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Lightbringer.Core\Lightbringer.Core.csproj" />
+    <ProjectReference Include="..\Lightbringer.Application\Lightbringer.Application.csproj" />
+    <ProjectReference Include="..\Lightbringer.Storage\Lightbringer.Storage.csproj" />
+    <ProjectReference Include="..\Lightbringer.WebView2\Lightbringer.WebView2.csproj" />
+    <ProjectReference Include="..\Lightbringer.Admin\Lightbringer.Admin.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Velopack" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="appsettings.defaults.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <Content Include="Assets\Homepage\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+</Project>

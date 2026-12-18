@@ -1,0 +1,42 @@
+# LIGHTBRINGER BROWSER
+
+An independent, privacy-focused Windows desktop web browser built on **.NET 10 LTS**, **WPF**, **WebView2 Evergreen**, **SQLite**, and **Velopack**.
+
+Created by **Roshan Kumar Sah** · Licensed under **Apache-2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+
+## Download (Windows 10 / 11 x64)
+
+- **Latest Release:** [Download Lightbringer Browser Setup / Portable ZIP](https://github.com/Roshan8005/LIGHTBRINGER-BROWSER/releases/latest)
+
+## Key Features
+
+- **Isolated Profiles:** Dedicated WebView2 `UserDataFolder`, cookies, LocalStorage, bookmarks, history, downloads, and settings per profile.
+- **Ephemeral Private Browsing (`Ctrl+Shift+N`):** Isolated temporary profile directory deleted on close and swept at startup; zero SQLite history, session, download, or permission writes.
+- **Workspaces & Tab Groups:** Organize tabs across workspaces with horizontal or vertical tab strips and 2-pane split-screen browsing.
+- **Essential Browsing:** Configurable search engines (DuckDuckGo, Google, Bing, Brave, custom `{searchTerms}`), Netscape HTML bookmark import/export, history search & range delete, download manager with dangerous-extension confirmation and `Zone.Identifier` preservation.
+- **Stability & Performance:** Unclean-exit crash recovery with lazy tab restore, idle background tab suspension, and pre-migration SQLite backups.
+- **Control Center:** Read-only diagnostics, feature registry with 1-click rollback, and append-only audit logs.
+
+## Screenshots
+
+> *Screenshots of Lightbringer Browser (Dark/Light themes, Split-Screen, and Control Center) will be attached here prior to public release.*
+
+## Build from Source
+
+### Prerequisites
+- Windows 10/11 (`win-x64`)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (`10.0.x`)
+- Microsoft Edge WebView2 Evergreen Runtime
+
+### Commands
+```powershell
+dotnet restore Lightbringer.sln
+dotnet build Lightbringer.sln -c Release
+dotnet test Lightbringer.sln -c Release --no-build
+dotnet run --project src/Lightbringer.Desktop -c Release
+```
+
+## License & Attribution
+
+Lightbringer Browser is open-source software licensed under the [Apache License, Version 2.0](LICENSE).  
+Attribution notices in [NOTICE](NOTICE) must be preserved in all redistributions and derivative works.
