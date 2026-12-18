@@ -45,8 +45,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IWorkspaceService _workspaceService;
     private readonly IThemePreferenceService _themePreferenceService;
     private readonly IAppThemeApplier _themeApplier;
+    private readonly IEntitlementService _entitlementService;
     private readonly List<TabViewModel> _allTabs = new();
     private CancellationTokenSource? _snapshotDebounceCts;
+    private CancellationTokenSource? _suspensionTimerCts;
+    private SessionRecoveryInfo? _pendingRecovery;
     private bool _isInitialized;
     private bool _isClosing;
 
@@ -67,7 +70,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IClearBrowsingDataService clearBrowsingDataService,
         IWorkspaceService workspaceService,
         IThemePreferenceService themePreferenceService,
-        IAppThemeApplier themeApplier)
+        IAppThemeApplier themeApplier,
+        IEntitlementService entitlementService)
     {
         _tabManager = tabManager;
         _engineFactory = engineFactory;
@@ -86,6 +90,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _workspaceService = workspaceService;
         _themePreferenceService = themePreferenceService;
         _themeApplier = themeApplier;
+        _entitlementService = entitlementService;
 
         foreach (var preset in _searchEngineService.GetBuiltInPresets())
         {
@@ -130,6 +135,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isSplitScreen;
+
+    [ObservableProperty]
+    private bool _hasCrashRecoveryBanner;
+
+    [ObservableProperty]
+    private string _crashRecoveryMessage = string.Empty;
 
     [ObservableProperty]
     private TabViewModel? _splitSecondaryTab;
@@ -299,7 +310,76 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _profileService.EnsureProfileFolderHealthy(ActiveProfile);
         await LoadProfilePreferencesAndWorkspacesAsync(ct);
         await LoadExistingDownloadsAsync(ct);
+
+        _pendingRecovery = await _sessionSnapshotService.GetUncleanExitRecoveryAsync(ActiveProfileId, ct);
+        if (_pendingRecovery is not null)
+        {
+            HasCrashRecoveryBanner = true;
+            CrashRecoveryMessage = $"Lightbringer closed unexpectedly with {_pendingRecovery.Tabs.Count} tab(s) open.";
+        }
+
         await CreateAndActivateTabAsync(initialUri, ct);
+        StartIdleSuspensionLoop();
+    }
+
+    [RelayCommand]
+    private async Task RestorePreviousSessionAsync()
+    {
+        var recovery = _pendingRecovery;
+        _pendingRecovery = null;
+        HasCrashRecoveryBanner = false;
+        if (recovery is null || recovery.Tabs.Count == 0)
+        {
+            return;
+        }
+
+        // Dispose current placeholder tabs before restoring
+        foreach (var tab in _allTabs.ToList())
+        {
+            _tabManager.CloseTab(tab.Id);
+            UnhookTab(tab);
+            await tab.DisposeAsync();
+        }
+
+        _allTabs.Clear();
+        Tabs.Clear();
+
+        TabViewModel? tabToActivate = null;
+        foreach (var snap in recovery.Tabs)
+        {
+            Uri.TryCreate(snap.Url, UriKind.Absolute, out var uri);
+            if (uri is not null && uri.Scheme.Equals("about", StringComparison.OrdinalIgnoreCase))
+            {
+                uri = null;
+            }
+
+            var model = _tabManager.CreateTab(uri, snap.Title, snap.IsPinned, activate: snap.IsActive);
+            model.WorkspaceId = string.IsNullOrWhiteSpace(snap.WorkspaceId) ? ActiveWorkspaceId : snap.WorkspaceId;
+            model.TabGroupId = snap.TabGroupId;
+            var vm = CreateTabViewModel(model);
+            if (snap.IsActive || tabToActivate is null)
+            {
+                tabToActivate = vm;
+            }
+        }
+
+        SyncTabsOrder();
+        if (tabToActivate is not null)
+        {
+            // Lazy restore: only active tab initializes WebView2 immediately; background tabs initialize when focused.
+            await ActivateTabAsync(tabToActivate);
+        }
+
+        ScheduleSessionSave();
+    }
+
+    [RelayCommand]
+    private async Task DismissCrashRecoveryAsync()
+    {
+        _pendingRecovery = null;
+        HasCrashRecoveryBanner = false;
+        await _sessionSnapshotService.MarkCleanExitAsync(ActiveProfileId);
+        ScheduleSessionSave();
     }
 
     [RelayCommand]
@@ -940,6 +1020,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _isClosing = true;
         _snapshotDebounceCts?.Cancel();
         _snapshotDebounceCts?.Dispose();
+        _suspensionTimerCts?.Cancel();
+        _suspensionTimerCts?.Dispose();
 
         if (!IsPrivateMode)
         {
@@ -1261,9 +1343,59 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private void StartIdleSuspensionLoop()
+    {
+        _suspensionTimerCts?.Cancel();
+        _suspensionTimerCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _suspensionTimerCts = cts;
+
+        _ = Task.Run(async () =>
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+            try
+            {
+                while (await timer.WaitForNextTickAsync(cts.Token).ConfigureAwait(false))
+                {
+                    if (!_entitlementService.IsFeatureEnabled("perf.idle_tab_suspension"))
+                    {
+                        continue;
+                    }
+
+                    var now = DateTimeOffset.UtcNow;
+                    var candidates = _allTabs.Where(t => IdleTabSuspensionPolicy.IsEligibleForSuspension(
+                        new TabSuspensionCandidate(
+                            t.Id,
+                            t.IsInitialized,
+                            t.IsSuspended,
+                            t.IsActive,
+                            t == SplitSecondaryTab,
+                            t.IsPinned,
+                            t.IsPlayingAudio,
+                            t.LastActivatedUtc),
+                        now)).ToList();
+
+                    if (candidates.Count > 0 && System.Windows.Application.Current?.Dispatcher is { } dispatcher)
+                    {
+                        await dispatcher.InvokeAsync(async () =>
+                        {
+                            foreach (var tab in candidates)
+                            {
+                                await tab.TrySuspendIfIdleAsync();
+                            }
+                        });
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }, cts.Token);
+    }
+
     private void ScheduleSessionSave()
     {
-        if (_isClosing || IsPrivateMode) return;
+        if (_isClosing || IsPrivateMode || _pendingRecovery is not null) return;
 
         _snapshotDebounceCts?.Cancel();
         _snapshotDebounceCts?.Dispose();

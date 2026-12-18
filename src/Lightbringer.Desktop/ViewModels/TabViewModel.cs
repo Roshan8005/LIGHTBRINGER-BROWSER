@@ -58,6 +58,9 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
     public BrowserTabModel Model { get; }
     public IBrowserEngine Engine { get; }
     public string Id => Model.Id;
+    public bool IsInitialized => _isInitialized;
+    public DateTimeOffset LastActivatedUtc { get; set; } = DateTimeOffset.UtcNow;
+    public bool IsPlayingAudio => _isInitialized && Engine.IsPlayingAudio;
 
     public event EventHandler<Uri>? OpenNewTabRequested;
     public event EventHandler<DownloadRequestEventArgs>? DownloadRequested;
@@ -93,6 +96,9 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
     private bool _isActive;
 
     [ObservableProperty]
+    private bool _isSuspended;
+
+    [ObservableProperty]
     private double _zoomFactor = 1.0;
 
     [ObservableProperty]
@@ -124,8 +130,21 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
 
     public async Task EnsureInitializedAsync(CancellationToken ct = default)
     {
-        if (_isInitialized || _disposed)
+        if (_disposed)
         {
+            return;
+        }
+
+        LastActivatedUtc = DateTimeOffset.UtcNow;
+
+        if (_isInitialized)
+        {
+            if (IsSuspended)
+            {
+                await Engine.ResumeAsync();
+                IsSuspended = false;
+            }
+
             return;
         }
 
@@ -285,6 +304,22 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         }
 
         return Engine.PrintAsync();
+    }
+
+    public async Task<bool> TrySuspendIfIdleAsync()
+    {
+        if (!_isInitialized || _disposed || IsSuspended)
+        {
+            return false;
+        }
+
+        if (await Engine.TrySuspendAsync())
+        {
+            IsSuspended = true;
+            return true;
+        }
+
+        return false;
     }
 
     public async ValueTask DisposeAsync()

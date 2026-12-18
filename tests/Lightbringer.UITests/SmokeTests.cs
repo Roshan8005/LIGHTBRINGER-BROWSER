@@ -25,6 +25,7 @@ public sealed class MainWindowViewModelTests
         public bool CanGoBack { get; set; }
         public bool CanGoForward { get; set; }
         public bool IsMuted { get; set; }
+        public bool IsPlayingAudio { get; set; }
         public double ZoomFactor { get; set; } = 1.0;
 
         public event EventHandler<NavigationEventArgs>? NavigationStarting;
@@ -125,10 +126,18 @@ public sealed class MainWindowViewModelTests
     {
         public bool LastIsCleanExit { get; private set; }
         public int SaveCount { get; private set; }
+        public SessionRecoveryInfo? PendingRecovery { get; set; }
         public Task SaveSnapshotAsync(string profileId, string workspaceId, IReadOnlyList<SessionTabSnapshot> tabs, string? windowBounds, bool isCleanExit, CancellationToken ct = default)
         {
             SaveCount++;
             LastIsCleanExit = isCleanExit;
+            return Task.CompletedTask;
+        }
+        public Task<SessionRecoveryInfo?> GetUncleanExitRecoveryAsync(string profileId, CancellationToken ct = default) =>
+            Task.FromResult(PendingRecovery);
+        public Task MarkCleanExitAsync(string profileId, CancellationToken ct = default)
+        {
+            PendingRecovery = null;
             return Task.CompletedTask;
         }
     }
@@ -264,6 +273,13 @@ public sealed class MainWindowViewModelTests
         public void ApplyTheme(ThemeMode mode) => LastAppliedTheme = mode;
     }
 
+    private sealed class StubEntitlementService : IEntitlementService
+    {
+        public EditionTier CurrentEdition => EditionTier.Free;
+        public bool IsFeatureEnabled(string featureId) => true;
+        public bool IsEditionEligible(EditionTier requiredTier) => true;
+    }
+
     private sealed class StubProfileService : IProfileService
     {
         public List<ProfileEntity> Items { get; } =
@@ -312,7 +328,8 @@ public sealed class MainWindowViewModelTests
             new StubClearBrowsingDataService(),
             new StubWorkspaceService(),
             new StubThemePreferenceService(),
-            themeApplier);
+            themeApplier,
+            new StubEntitlementService());
         return (vm, engines, sessions, windows, dialogs, perms, themeApplier);
     }
 
@@ -456,5 +473,34 @@ public sealed class MainWindowViewModelTests
         Assert.Equal("Work", vm.ActiveWorkspace?.Name);
         Assert.Single(vm.Tabs);
         Assert.False(ws1TabEngine.IsDisposed);
+    }
+
+    [Fact]
+    public async Task CrashRecovery_ShowsBannerAndRestoresTabsLazily()
+    {
+        var (vm, engines, sessions, _, _, _, _) = CreateSut();
+        sessions.PendingRecovery = new SessionRecoveryInfo(
+            "session-default",
+            [
+                new SessionTabSnapshot("r1", "https://first.example/", "First", 0, true, false),
+                new SessionTabSnapshot("r2", "https://second.example/", "Second", 1, false, true),
+                new SessionTabSnapshot("r3", "https://third.example/", "Third", 2, false, false)
+            ],
+            DateTimeOffset.UtcNow.ToString("O"));
+
+        await vm.InitializeAsync();
+        Assert.True(vm.HasCrashRecoveryBanner);
+
+        await vm.RestorePreviousSessionCommand.ExecuteAsync(null);
+        Assert.False(vm.HasCrashRecoveryBanner);
+        Assert.Equal(3, vm.Tabs.Count);
+
+        // Lazy restore: only active tab (r2) initialized immediately; r1 and r3 initialize when selected
+        Assert.True(vm.Tabs[1].IsInitialized);
+        Assert.False(vm.Tabs[0].IsInitialized);
+        Assert.False(vm.Tabs[2].IsInitialized);
+
+        await vm.SelectTabCommand.ExecuteAsync(vm.Tabs[0]);
+        Assert.True(vm.Tabs[0].IsInitialized);
     }
 }

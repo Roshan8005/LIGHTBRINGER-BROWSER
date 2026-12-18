@@ -11,6 +11,7 @@ public interface IBrowserEngine : IAsyncDisposable
     bool CanGoBack { get; }
     bool CanGoForward { get; }
     bool IsMuted { get; set; }
+    bool IsPlayingAudio { get; }
     double ZoomFactor { get; set; }
 
     event EventHandler<NavigationEventArgs>? NavigationStarting;

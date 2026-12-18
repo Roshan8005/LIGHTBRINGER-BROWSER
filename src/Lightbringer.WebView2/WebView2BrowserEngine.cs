@@ -44,6 +44,8 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         }
     }
 
+    public bool IsPlayingAudio => _initialized && _webView.CoreWebView2.IsDocumentPlayingAudio;
+
     public double ZoomFactor
     {
         get => _initialized ? _webView.ZoomFactor : 1.0;
@@ -109,6 +111,7 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         core.DownloadStarting += OnCoreDownloadStarting;
         core.DocumentTitleChanged += OnCoreDocumentTitleChanged;
         core.IsMutedChanged += OnCoreIsMutedChanged;
+        core.IsDocumentPlayingAudioChanged += OnCoreIsMutedChanged;
         core.StatusBarTextChanged += OnCoreStatusBarTextChanged;
         core.SourceChanged += OnCoreSourceChanged;
 
@@ -239,6 +242,7 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
             core.DownloadStarting -= OnCoreDownloadStarting;
             core.DocumentTitleChanged -= OnCoreDocumentTitleChanged;
             core.IsMutedChanged -= OnCoreIsMutedChanged;
+            core.IsDocumentPlayingAudioChanged -= OnCoreIsMutedChanged;
             core.StatusBarTextChanged -= OnCoreStatusBarTextChanged;
             core.SourceChanged -= OnCoreSourceChanged;
         }
