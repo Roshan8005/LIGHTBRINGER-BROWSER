@@ -62,6 +62,8 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
     public event EventHandler<DownloadRequestEventArgs>? DownloadStarting;
     public event EventHandler<string>? TitleChanged;
     public event EventHandler<bool>? AudioStateChanged;
+    public event EventHandler<string?>? StatusTextChanged;
+    public event EventHandler<Uri?>? SourceChanged;
 
     public async Task InitializeAsync(BrowserEngineOptions options, CancellationToken ct = default)
     {
@@ -90,7 +92,7 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         await _webView.EnsureCoreWebView2Async(environment);
 
         var core = _webView.CoreWebView2;
-        core.Settings.AreHostObjectsAllowed = options.AreHostObjectsAllowed;
+        core.Settings.AreHostObjectsAllowed = false;
         core.Settings.AreDefaultScriptDialogsEnabled = true;
         core.Settings.IsStatusBarEnabled = false;
 
@@ -106,6 +108,8 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         core.DownloadStarting += OnCoreDownloadStarting;
         core.DocumentTitleChanged += OnCoreDocumentTitleChanged;
         core.IsMutedChanged += OnCoreIsMutedChanged;
+        core.StatusBarTextChanged += OnCoreStatusBarTextChanged;
+        core.SourceChanged += OnCoreSourceChanged;
 
         _initialized = true;
         _logger?.LogInformation("WebView2 engine initialized with UserDataFolder {Folder}", options.UserDataFolder);
@@ -118,6 +122,16 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         ct.ThrowIfCancellationRequested();
 
         _webView.CoreWebView2.Navigate(uri.AbsoluteUri);
+        return Task.CompletedTask;
+    }
+
+    public Task NavigateToHtmlAsync(string html, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        EnsureInitialized();
+        ct.ThrowIfCancellationRequested();
+
+        _webView.CoreWebView2.NavigateToString(html);
         return Task.CompletedTask;
     }
 
@@ -214,6 +228,8 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
             core.DownloadStarting -= OnCoreDownloadStarting;
             core.DocumentTitleChanged -= OnCoreDocumentTitleChanged;
             core.IsMutedChanged -= OnCoreIsMutedChanged;
+            core.StatusBarTextChanged -= OnCoreStatusBarTextChanged;
+            core.SourceChanged -= OnCoreSourceChanged;
         }
 
         _webView.Dispose();
@@ -321,5 +337,17 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
     private void OnCoreIsMutedChanged(object? sender, object e)
     {
         AudioStateChanged?.Invoke(this, _webView.CoreWebView2.IsMuted);
+    }
+
+    private void OnCoreStatusBarTextChanged(object? sender, object e)
+    {
+        StatusTextChanged?.Invoke(this, _webView.CoreWebView2.StatusBarText);
+    }
+
+    private void OnCoreSourceChanged(object? sender, CoreWebView2SourceChangedEventArgs e)
+    {
+        Uri.TryCreate(_webView.CoreWebView2.Source, UriKind.Absolute, out var sourceUri);
+        CurrentUri = sourceUri;
+        SourceChanged?.Invoke(this, sourceUri);
     }
 }

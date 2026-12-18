@@ -1,5 +1,17 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## Milestone M1 (`feature/m1-shell`) — 2026-12-19
+- **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):**
+  - **Result:** `Build succeeded. 0 Warning(s), 0 Error(s)` (20.47s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **21 passed**, 0 failed (4.11s) — `SecureUriValidatorTests`, `BrowserErrorPageBuilderTests`.
+  - `Lightbringer.Integration`: **3 passed**, 0 failed (7.36s) — `LightbringerDbContextTests`, `PrivateTempSweeperTests`.
+  - `Lightbringer.UITests`: **4 passed**, 0 failed (5.84s) — `MainWindowViewModelTests` (engine initialization with `AreHostObjectsAllowed = false`, navigation state transitions, error page rendering on failure, disallowed scheme cancellation).
+  - **Total:** **28 passed**, 0 failed.
+- **WPF Launch Verification (`Lightbringer.Desktop.exe`):**
+  - **Result:** `Launched=True MainWindowTitle='Lightbringer Browser'`, closed cleanly without crash.
+
 ## Milestone M0 (`feature/m0-init`) — 2026-12-19
 - **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
 - **Vulnerability Check (`dotnet list Lightbringer.sln package --vulnerable --include-transitive`):**

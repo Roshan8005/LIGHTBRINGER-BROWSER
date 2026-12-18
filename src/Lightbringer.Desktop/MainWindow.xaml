@@ -6,19 +6,117 @@
         Height="800"
         MinWidth="800"
         MinHeight="600"
-        WindowStartupLocation="CenterScreen">
-    <Grid Background="#0f172a">
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock Text="LIGHTBRINGER BROWSER"
-                       Foreground="#f8fafc"
-                       FontSize="28"
-                       FontWeight="SemiBold"
-                       HorizontalAlignment="Center" />
-            <TextBlock Text="{Binding StatusMessage}"
+        WindowStartupLocation="CenterScreen"
+        Background="#0f172a">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="NavButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#e2e8f0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#334155" />
+                </Trigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="#475569" />
+                    <Setter Property="Cursor" Value="Arrow" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="2" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="24" />
+        </Grid.RowDefinitions>
+
+        <!-- Navigation Toolbar -->
+        <Border Grid.Row="0" Background="#1e293b" Padding="8,6" BorderBrush="#334155" BorderThickness="0,0,0,1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0"
+                        Content="←"
+                        ToolTip="Back"
+                        Command="{Binding GoBackCommand}"
+                        Style="{StaticResource NavButtonStyle}" />
+
+                <Button Grid.Column="1"
+                        Content="→"
+                        ToolTip="Forward"
+                        Command="{Binding GoForwardCommand}"
+                        Style="{StaticResource NavButtonStyle}" />
+
+                <Button Grid.Column="2"
+                        Content="{Binding ReloadOrStopGlyph}"
+                        ToolTip="{Binding ReloadOrStopTooltip}"
+                        Command="{Binding ReloadOrStopCommand}"
+                        Style="{StaticResource NavButtonStyle}" />
+
+                <Button Grid.Column="3"
+                        Content="⌂"
+                        ToolTip="Home"
+                        Command="{Binding HomeCommand}"
+                        Style="{StaticResource NavButtonStyle}" />
+
+                <Border Grid.Column="4"
+                        Background="#0f172a"
+                        BorderBrush="#334155"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Margin="4,0,0,0"
+                        Padding="10,0">
+                    <TextBox x:Name="AddressBar"
+                             Text="{Binding AddressText, UpdateSourceTrigger=PropertyChanged}"
+                             Background="Transparent"
+                             Foreground="#f8fafc"
+                             CaretBrush="#f8fafc"
+                             BorderThickness="0"
+                             VerticalContentAlignment="Center"
+                             FontSize="13.5"
+                             Height="30">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Return" Command="{Binding NavigateCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- Loading Indicator -->
+        <ProgressBar Grid.Row="1"
+                     IsIndeterminate="True"
+                     Height="2"
+                     Background="#1e293b"
+                     Foreground="#38bdf8"
+                     BorderThickness="0"
+                     Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
+
+        <!-- WebView2 Host -->
+        <ContentControl x:Name="BrowserHost" Grid.Row="2" />
+
+        <!-- Status Bar -->
+        <Border Grid.Row="3" Background="#1e293b" BorderBrush="#334155" BorderThickness="0,1,0,0" Padding="10,0">
+            <TextBlock Text="{Binding StatusText}"
                        Foreground="#94a3b8"
-                       FontSize="14"
-                       Margin="0,8,0,0"
-                       HorizontalAlignment="Center" />
-        </StackPanel>
+                       FontSize="11.5"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+        </Border>
     </Grid>
 </Window>

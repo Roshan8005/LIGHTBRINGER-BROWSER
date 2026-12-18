@@ -20,9 +20,12 @@ public interface IBrowserEngine : IAsyncDisposable
     event EventHandler<DownloadRequestEventArgs>? DownloadStarting;
     event EventHandler<string>? TitleChanged;
     event EventHandler<bool>? AudioStateChanged;
+    event EventHandler<string?>? StatusTextChanged;
+    event EventHandler<Uri?>? SourceChanged;
 
     Task InitializeAsync(BrowserEngineOptions options, CancellationToken ct = default);
     Task NavigateAsync(Uri uri, CancellationToken ct = default);
+    Task NavigateToHtmlAsync(string html, CancellationToken ct = default);
     void GoBack();
     void GoForward();
     void Reload();

@@ -14,6 +14,8 @@ public sealed class SecureUriValidatorTests
     [InlineData("about:blank", true)]
     [InlineData("file:///C:/Windows/System32/cmd.exe", false)]
     [InlineData("javascript:alert(1)", false)]
+    [InlineData("vbscript:msgbox(1)", false)]
+    [InlineData("ftp://example.com/file", false)]
     public void IsAllowedNavigationUri_EnforcesExpectedSchemes(string rawUri, bool expected)
     {
         var uri = new Uri(rawUri, UriKind.Absolute);
