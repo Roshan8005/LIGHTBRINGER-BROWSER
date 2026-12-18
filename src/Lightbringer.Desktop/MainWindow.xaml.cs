@@ -38,7 +38,7 @@ public partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainWindowViewModel.ActiveTab))
+        if (e.PropertyName is nameof(MainWindowViewModel.ActiveTab) or nameof(MainWindowViewModel.SplitSecondaryTab))
         {
             SyncBrowserHost();
         }
@@ -46,14 +46,13 @@ public partial class MainWindow : Window
 
     private void SyncBrowserHost()
     {
-        if (_viewModel.ActiveTab?.Engine is WebView2BrowserEngine wv2)
-        {
-            BrowserHost.Content = wv2.VisualControl;
-        }
-        else
-        {
-            BrowserHost.Content = null;
-        }
+        BrowserHost.Content = _viewModel.ActiveTab?.Engine is WebView2BrowserEngine primaryWv2
+            ? primaryWv2.VisualControl
+            : null;
+
+        SplitBrowserHost.Content = _viewModel.IsSplitScreen && _viewModel.SplitSecondaryTab?.Engine is WebView2BrowserEngine secondaryWv2
+            ? secondaryWv2.VisualControl
+            : null;
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -124,6 +123,12 @@ public partial class MainWindow : Window
             _viewModel.MoveTab(oldIndex, newIndex);
         }
     }
+
+    private void PrimaryPane_PreviewMouseDown(object sender, MouseButtonEventArgs e) =>
+        _viewModel.FocusSplitPaneCommand.Execute(0);
+
+    private void SecondaryPane_PreviewMouseDown(object sender, MouseButtonEventArgs e) =>
+        _viewModel.FocusSplitPaneCommand.Execute(1);
 
     private void TabItem_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {

@@ -15,6 +15,8 @@ public sealed class BrowserTabModel
     public string Title { get; set; }
     public bool IsPinned { get; set; }
     public bool IsMuted { get; set; }
+    public string WorkspaceId { get; set; } = "default-ws";
+    public string? TabGroupId { get; set; }
 }
 
 public sealed record ClosedTabRecord(Uri? Uri, string Title, bool IsPinned);

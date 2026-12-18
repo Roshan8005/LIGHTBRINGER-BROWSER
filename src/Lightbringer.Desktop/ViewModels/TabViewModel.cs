@@ -41,6 +41,8 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         _addressText = model.Uri?.AbsoluteUri ?? string.Empty;
         _isPinned = model.IsPinned;
         _isMuted = model.IsMuted;
+        _workspaceId = model.WorkspaceId;
+        _tabGroupId = model.TabGroupId;
 
         Engine.NavigationStarting += OnNavigationStarting;
         Engine.NavigationCompleted += OnNavigationCompleted;
@@ -92,6 +94,15 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
 
     [ObservableProperty]
     private double _zoomFactor = 1.0;
+
+    [ObservableProperty]
+    private string _workspaceId = "default-ws";
+
+    [ObservableProperty]
+    private string? _tabGroupId;
+
+    [ObservableProperty]
+    private string _tabGroupColorHex = "Transparent";
 
     public string PinnedLabel => string.IsNullOrWhiteSpace(Title) ? "N" : Title[..1].ToUpperInvariant();
 

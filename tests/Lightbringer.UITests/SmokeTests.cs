@@ -219,6 +219,50 @@ public sealed class MainWindowViewModelTests
         public Task ClearAsync(string profileId, ClearBrowsingDataOptions options, CancellationToken ct = default) => Task.CompletedTask;
     }
 
+    private sealed class StubWorkspaceService : IWorkspaceService
+    {
+        private readonly List<WorkspaceEntity> _workspaces =
+        [
+            new WorkspaceEntity { Id = "default-ws", ProfileId = "default", Name = "Default Workspace" }
+        ];
+
+        public Task<WorkspaceEntity> EnsureDefaultWorkspaceAsync(string profileId, CancellationToken ct = default) =>
+            Task.FromResult(_workspaces[0]);
+        public Task<IReadOnlyList<WorkspaceEntity>> GetWorkspacesAsync(string profileId, bool includeArchived = false, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<WorkspaceEntity>>(_workspaces.ToList());
+        public Task<WorkspaceEntity> CreateWorkspaceAsync(string profileId, string name, CancellationToken ct = default)
+        {
+            var ws = new WorkspaceEntity { Id = $"ws-{_workspaces.Count + 1}", ProfileId = profileId, Name = name };
+            _workspaces.Add(ws);
+            return Task.FromResult(ws);
+        }
+        public Task RenameWorkspaceAsync(string workspaceId, string newName, CancellationToken ct = default) => Task.CompletedTask;
+        public Task SetArchivedAsync(string workspaceId, bool isArchived, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<IReadOnlyList<TabGroupEntity>> GetTabGroupsAsync(string workspaceId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<TabGroupEntity>>([]);
+        public Task<TabGroupEntity> CreateTabGroupAsync(string workspaceId, string title, string colorHex = "#d97706", CancellationToken ct = default) =>
+            Task.FromResult(new TabGroupEntity { Id = "grp-1", WorkspaceId = workspaceId, Title = title, ColorHex = colorHex });
+        public Task UpdateTabGroupAsync(string groupId, string title, string colorHex, bool isCollapsed, CancellationToken ct = default) => Task.CompletedTask;
+        public Task DeleteTabGroupAsync(string groupId, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class StubThemePreferenceService : IThemePreferenceService
+    {
+        public Task<ThemeMode> GetThemeModeAsync(string profileId, CancellationToken ct = default) => Task.FromResult(ThemeMode.System);
+        public Task SetThemeModeAsync(string profileId, ThemeMode mode, CancellationToken ct = default) => Task.CompletedTask;
+        public ThemeMode ResolveEffectiveTheme(ThemeMode mode) => mode == ThemeMode.Light ? ThemeMode.Light : ThemeMode.Dark;
+        public Task<TabLayoutMode> GetTabLayoutAsync(string profileId, CancellationToken ct = default) => Task.FromResult(TabLayoutMode.Horizontal);
+        public Task SetTabLayoutAsync(string profileId, TabLayoutMode layout, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<string> GetHomepageAsync(string profileId, CancellationToken ct = default) => Task.FromResult("about:blank");
+        public Task SetHomepageAsync(string profileId, string homepageUrl, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class StubThemeApplier : IAppThemeApplier
+    {
+        public ThemeMode? LastAppliedTheme { get; private set; }
+        public void ApplyTheme(ThemeMode mode) => LastAppliedTheme = mode;
+    }
+
     private sealed class StubProfileService : IProfileService
     {
         public List<ProfileEntity> Items { get; } =
@@ -237,13 +281,14 @@ public sealed class MainWindowViewModelTests
         public void EnsureProfileFolderHealthy(ProfileEntity profile) { }
     }
 
-    private static (MainWindowViewModel Vm, List<TestBrowserEngine> Engines, StubSessionSnapshotService Sessions, StubWindowService Windows, StubDialogService Dialogs, StubPermissionService Perms) CreateSut(string? customRoot = null)
+    private static (MainWindowViewModel Vm, List<TestBrowserEngine> Engines, StubSessionSnapshotService Sessions, StubWindowService Windows, StubDialogService Dialogs, StubPermissionService Perms, StubThemeApplier ThemeApplier) CreateSut(string? customRoot = null)
     {
         var engines = new List<TestBrowserEngine>();
         var sessions = new StubSessionSnapshotService();
         var windows = new StubWindowService();
         var dialogs = new StubDialogService();
         var perms = new StubPermissionService();
+        var themeApplier = new StubThemeApplier();
         var vm = new MainWindowViewModel(
             new TabManager(),
             () =>
@@ -263,14 +308,17 @@ public sealed class MainWindowViewModelTests
             dialogs,
             new StubProfileService(),
             perms,
-            new StubClearBrowsingDataService());
-        return (vm, engines, sessions, windows, dialogs, perms);
+            new StubClearBrowsingDataService(),
+            new StubWorkspaceService(),
+            new StubThemePreferenceService(),
+            themeApplier);
+        return (vm, engines, sessions, windows, dialogs, perms, themeApplier);
     }
 
     [Fact]
     public async Task InitializeAsync_CreatesFirstTabWithHostObjectsDisabled()
     {
-        var (vm, engines, _, _, _, _) = CreateSut();
+        var (vm, engines, _, _, _, _, _) = CreateSut();
         await vm.InitializeAsync();
 
         Assert.Single(vm.Tabs);
@@ -282,7 +330,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task MultiTabLifecycle_ClosesActiveTabDisposesEngineAndReopensClosed()
     {
-        var (vm, engines, sessions, windows, _, _) = CreateSut();
+        var (vm, engines, sessions, windows, _, _, _) = CreateSut();
         await vm.InitializeAsync();
 
         for (var i = 0; i < 10; i++)
@@ -311,7 +359,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task ZoomCommands_ClampAndUpdateDisplay()
     {
-        var (vm, _, _, _, _, _) = CreateSut();
+        var (vm, _, _, _, _, _, _) = CreateSut();
         await vm.InitializeAsync();
 
         vm.ZoomInCommand.Execute(null);
@@ -323,7 +371,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task DangerousDownload_CancelsWhenUserDeclines()
     {
-        var (vm, engines, _, _, dialogs, _) = CreateSut();
+        var (vm, engines, _, _, dialogs, _, _) = CreateSut();
         await vm.InitializeAsync();
 
         dialogs.ConfirmDangerousResult = false;
@@ -335,7 +383,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task SwitchProfileCommand_DisposesOldTabsAndInitializesNewProfileFolder()
     {
-        var (vm, engines, _, _, _, _) = CreateSut();
+        var (vm, engines, _, _, _, _, _) = CreateSut();
         await vm.InitializeAsync();
         Assert.Equal("default", vm.ActiveProfileId);
 
@@ -351,7 +399,7 @@ public sealed class MainWindowViewModelTests
     public async Task PrivateWindow_WritesZeroSessionRowsAndDeletesTempFolderOnClose()
     {
         var tempRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LightbringerPrivUiTest", Guid.NewGuid().ToString("N"));
-        var (vm, engines, sessions, _, _, perms) = CreateSut(tempRoot);
+        var (vm, engines, sessions, _, _, perms, _) = CreateSut(tempRoot);
 
         await vm.InitializeAsync(isPrivate: true);
         Assert.True(vm.IsPrivateMode);
@@ -369,5 +417,43 @@ public sealed class MainWindowViewModelTests
         Assert.False(System.IO.Directory.Exists(vm.PrivateTempFolder));
 
         if (System.IO.Directory.Exists(tempRoot)) System.IO.Directory.Delete(tempRoot, true);
+    }
+
+    [Fact]
+    public async Task SplitScreen_ToggleOnAndOff_DoesNotDisposeSecondaryTab()
+    {
+        var (vm, engines, _, _, _, _, _) = CreateSut();
+        await vm.InitializeAsync();
+
+        await vm.ToggleSplitScreenCommand.ExecuteAsync(null);
+        Assert.True(vm.IsSplitScreen);
+        Assert.NotNull(vm.SplitSecondaryTab);
+        Assert.NotEqual(vm.ActiveTab, vm.SplitSecondaryTab);
+
+        var secondaryEngine = (TestBrowserEngine)vm.SplitSecondaryTab!.Engine;
+        await vm.ToggleSplitScreenCommand.ExecuteAsync(null);
+        Assert.False(vm.IsSplitScreen);
+        Assert.Null(vm.SplitSecondaryTab);
+        Assert.False(secondaryEngine.IsDisposed);
+    }
+
+    [Fact]
+    public async Task WorkspaceAndThemeCommands_IsolateTabsAndApplyTheme()
+    {
+        var (vm, engines, _, _, _, _, themeApplier) = CreateSut();
+        await vm.InitializeAsync();
+        var ws1TabEngine = engines[0];
+
+        vm.SelectedThemeMode = ThemeMode.Light;
+        Assert.Equal(ThemeMode.Light, themeApplier.LastAppliedTheme);
+
+        vm.ToggleTabLayoutCommand.Execute(null);
+        Assert.True(vm.IsVerticalTabs);
+
+        vm.NewWorkspaceName = "Work";
+        await vm.CreateWorkspaceCommand.ExecuteAsync(null);
+        Assert.Equal("Work", vm.ActiveWorkspace?.Name);
+        Assert.Single(vm.Tabs);
+        Assert.False(ws1TabEngine.IsDisposed);
     }
 }

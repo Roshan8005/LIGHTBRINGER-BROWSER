@@ -4,6 +4,7 @@
     <RootNamespace>Lightbringer.Desktop</RootNamespace>
     <AssemblyName>Lightbringer.Desktop</AssemblyName>
     <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Lightbringer.Core\Lightbringer.Core.csproj" />

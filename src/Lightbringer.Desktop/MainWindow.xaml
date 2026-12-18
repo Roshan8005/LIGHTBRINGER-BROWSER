@@ -7,7 +7,8 @@
         MinWidth="800"
         MinHeight="600"
         WindowStartupLocation="CenterScreen"
-        Background="#0f172a">
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
 
@@ -16,16 +17,17 @@
             <Setter Property="Height" Value="30" />
             <Setter Property="Margin" Value="0,0,4,0" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#e2e8f0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="14" />
             <Setter Property="Cursor" Value="Hand" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#334155" />
+                    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
                 </Trigger>
                 <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Foreground" Value="#475569" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                    <Setter Property="Opacity" Value="0.45" />
                     <Setter Property="Cursor" Value="Arrow" />
                 </Trigger>
             </Style.Triggers>
@@ -35,15 +37,15 @@
             <Setter Property="Width" Value="18" />
             <Setter Property="Height" Value="18" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#94a3b8" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#475569" />
-                    <Setter Property="Foreground" Value="#f8fafc" />
+                    <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -57,7 +59,6 @@
         <KeyBinding Key="Tab" Modifiers="Ctrl+Shift" Command="{Binding PreviousTabCommand}" />
         <KeyBinding Key="N" Modifiers="Ctrl" Command="{Binding NewWindowCommand}" />
         <KeyBinding Key="N" Modifiers="Ctrl+Shift" Command="{Binding NewPrivateWindowCommand}" />
-        <KeyBinding Key="Delete" Modifiers="Ctrl+Shift" Command="{Binding ClearBrowsingDataCommand}" />
         <KeyBinding Key="R" Modifiers="Ctrl" Command="{Binding ReloadOrStopCommand}" />
         <KeyBinding Key="F5" Command="{Binding ReloadOrStopCommand}" />
         <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding GoBackCommand}" />
@@ -73,12 +74,14 @@
         <KeyBinding Key="D0" Modifiers="Ctrl" Command="{Binding ResetZoomCommand}" />
         <KeyBinding Key="NumPad0" Modifiers="Ctrl" Command="{Binding ResetZoomCommand}" />
         <KeyBinding Key="P" Modifiers="Ctrl" Command="{Binding PrintCommand}" />
+        <KeyBinding Key="Delete" Modifiers="Ctrl+Shift" Command="{Binding ClearBrowsingDataCommand}" />
+        <KeyBinding Key="OemComma" Modifiers="Ctrl" Command="{Binding ToggleSettingsPanelCommand}" />
         <KeyBinding Key="Escape" Command="{Binding CloseFindBarCommand}" />
     </Window.InputBindings>
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="38" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="2" />
@@ -86,8 +89,10 @@
             <RowDefinition Height="24" />
         </Grid.RowDefinitions>
 
-        <!-- Tab Strip -->
-        <Border Grid.Row="0" Background="{Binding TabStripBackground}" BorderBrush="#1e293b" BorderThickness="0,0,0,1" Padding="6,4,6,0">
+        <!-- Horizontal Tab Strip (hidden in Vertical Tab mode) -->
+        <Border Grid.Row="0" Height="38" Background="{DynamicResource TabStripBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1" Padding="6,4,6,0"
+                Visibility="{Binding IsHorizontalTabs, Converter={StaticResource BoolToVisibility}}">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -97,7 +102,7 @@
                 </Grid.ColumnDefinitions>
 
                 <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="TabStrip" ItemsSource="{Binding Tabs}">
+                    <ItemsControl x:Name="TabStrip" ItemsSource="{Binding Tabs}" AutomationProperties.Name="Browser Tabs">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <StackPanel Orientation="Horizontal" />
@@ -105,23 +110,17 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Margin="0,0,4,0"
-                                        CornerRadius="6,6,0,0"
-                                        Padding="8,4"
-                                        Cursor="Hand"
-                                        AllowDrop="True"
+                                <Border Margin="0,0,4,0" CornerRadius="6,6,0,0" Padding="8,4" Cursor="Hand" AllowDrop="True"
                                         PreviewMouseLeftButtonDown="TabItem_PreviewMouseLeftButtonDown"
-                                        MouseMove="TabItem_MouseMove"
-                                        Drop="TabItem_Drop"
-                                        ContextMenuOpening="TabItem_ContextMenuOpening"
-                                        Tag="{Binding}">
+                                        MouseMove="TabItem_MouseMove" Drop="TabItem_Drop"
+                                        ContextMenuOpening="TabItem_ContextMenuOpening" Tag="{Binding}">
                                     <Border.Style>
                                         <Style TargetType="Border">
-                                            <Setter Property="Background" Value="#162032" />
+                                            <Setter Property="Background" Value="{DynamicResource TabInactiveBrush}" />
                                             <Setter Property="Width" Value="185" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                    <Setter Property="Background" Value="#1e293b" />
+                                                    <Setter Property="Background" Value="{DynamicResource TabActiveBrush}" />
                                                 </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsPinned}" Value="True">
                                                     <Setter Property="Width" Value="46" />
@@ -150,10 +149,10 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
-                                        <Ellipse Grid.Column="0" Width="7" Height="7" Fill="#38bdf8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                        <Ellipse Grid.Column="0" Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center"
                                                  Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
 
-                                        <TextBlock Grid.Column="1" Text="{Binding Title}" Foreground="#e2e8f0" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Style.Triggers>
@@ -168,9 +167,8 @@
                                         <TextBlock Grid.Column="2" Text="🔇" FontSize="11" Margin="4,0,2,0" VerticalAlignment="Center"
                                                    Visibility="{Binding IsMuted, Converter={StaticResource BoolToVisibility}}" />
 
-                                        <Button Grid.Column="3" Content="✕"
-                                                Command="{Binding DataContext.CloseTabCommand, ElementName=TabStrip}"
-                                                CommandParameter="{Binding}">
+                                        <Button Grid.Column="3" Content="✕" AutomationProperties.Name="Close Tab"
+                                                Command="{Binding DataContext.CloseTabCommand, ElementName=TabStrip}" CommandParameter="{Binding}">
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource TabCloseButtonStyle}">
                                                     <Style.Triggers>
@@ -181,74 +179,21 @@
                                                 </Style>
                                             </Button.Style>
                                         </Button>
-                                        <!-- Profiles Drawer -->
-                    <StackPanel Grid.Row="0" Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel Margin="0,0,0,8">
-                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
-                            <TextBlock Text="Profiles" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
-                        </DockPanel>
-                        <Button Content="Manage Profiles..." Command="{Binding OpenManageProfilesCommand}" Padding="10,5" Margin="0,0,0,10" HorizontalAlignment="Left" />
-                    </StackPanel>
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Profiles}" Background="Transparent" BorderThickness="0"
-                             Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Button Command="{Binding DataContext.SwitchProfileCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                        CommandParameter="{Binding}" HorizontalContentAlignment="Left" Background="#0f172a" Foreground="#f8fafc"
-                                        BorderBrush="#334155" BorderThickness="1" Padding="10,8" Margin="0,0,0,6" Cursor="Hand">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse Width="10" Height="10" Fill="{Binding AccentColor}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                    <!-- Permissions Drawer -->
-                    <StackPanel Grid.Row="0" Visibility="{Binding IsPermissionsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel Margin="0,0,0,8">
-                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
-                            <TextBlock Text="Site Permissions" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
-                        </DockPanel>
-                        <Button Content="Reset All Permissions" Command="{Binding ClearPermissionsCommand}" Padding="8,4" Margin="0,0,0,10" HorizontalAlignment="Left" />
-                    </StackPanel>
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Permissions}" Background="Transparent" BorderThickness="0"
-                             Visibility="{Binding IsPermissionsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="#0f172a" CornerRadius="6" Padding="8" Margin="0,0,0,6">
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right" Content="✕"
-                                                Command="{Binding DataContext.DeletePermissionCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                                CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Origin}" Foreground="#f8fafc" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Foreground="#94a3b8" FontSize="11">
-                                                <Run Text="{Binding PermissionKind}" />
-                                                <Run Text=" — " />
-                                                <Run Text="{Binding Decision}" />
-                                            </TextBlock>
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Grid>
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
 
-                <Button Grid.Column="1" Content="+" ToolTip="New Tab (Ctrl+T)" Command="{Binding NewTabCommand}" Style="{StaticResource NavButtonStyle}" Width="30" Height="28" Margin="4,0,2,2" />
-                <Button Grid.Column="2" Content="⊞" ToolTip="New Window (Ctrl+N)" Command="{Binding NewWindowCommand}" Style="{StaticResource NavButtonStyle}" Width="30" Height="28" Margin="0,0,2,2" />
-                <Button Grid.Column="3" Content="🕶" ToolTip="New Private Window (Ctrl+Shift+N)" Command="{Binding NewPrivateWindowCommand}" Style="{StaticResource NavButtonStyle}" Width="30" Height="28" Margin="0,0,0,2" />
+                <Button Grid.Column="1" Content="+" ToolTip="New Tab (Ctrl+T)" AutomationProperties.Name="New Tab" Command="{Binding NewTabCommand}" Style="{StaticResource NavButtonStyle}" Width="30" Height="28" Margin="4,0,2,2" />
+                <Button Grid.Column="2" Content="⊞" ToolTip="New Window (Ctrl+N)" AutomationProperties.Name="New Window" Command="{Binding NewWindowCommand}" Style="{StaticResource NavButtonStyle}" Width="30" Height="28" Margin="0,0,2,2" />
+                <Button Grid.Column="3" Content="🕶" ToolTip="New Private Window (Ctrl+Shift+N)" AutomationProperties.Name="New Private Window" Command="{Binding NewPrivateWindowCommand}" Style="{StaticResource NavButtonStyle}" Width="30" Height="28" Margin="0,0,0,2" />
             </Grid>
         </Border>
 
         <!-- Navigation Toolbar -->
-        <Border Grid.Row="1" Background="{Binding HeaderBackground}" Padding="8,6" BorderBrush="#334155" BorderThickness="0,0,0,1">
+        <Border Grid.Row="1" Background="{DynamicResource ToolbarBackgroundBrush}" Padding="8,6" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
@@ -263,103 +208,49 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <Button Grid.Column="0" Content="←" ToolTip="Back (Alt+Left)" Command="{Binding GoBackCommand}" Style="{StaticResource NavButtonStyle}" />
-                <Button Grid.Column="1" Content="→" ToolTip="Forward (Alt+Right)" Command="{Binding GoForwardCommand}" Style="{StaticResource NavButtonStyle}" />
-                <Button Grid.Column="2" Content="{Binding ReloadOrStopGlyph}" ToolTip="{Binding ReloadOrStopTooltip}" Command="{Binding ReloadOrStopCommand}" Style="{StaticResource NavButtonStyle}" />
-                <Button Grid.Column="3" Content="⌂" ToolTip="Home" Command="{Binding HomeCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="0" Content="←" ToolTip="Back (Alt+Left)" AutomationProperties.Name="Back" Command="{Binding GoBackCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="1" Content="→" ToolTip="Forward (Alt+Right)" AutomationProperties.Name="Forward" Command="{Binding GoForwardCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="2" Content="{Binding ReloadOrStopGlyph}" ToolTip="{Binding ReloadOrStopTooltip}" AutomationProperties.Name="Reload or Stop" Command="{Binding ReloadOrStopCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="3" Content="⌂" ToolTip="Home" AutomationProperties.Name="Home" Command="{Binding HomeCommand}" Style="{StaticResource NavButtonStyle}" />
 
-                <Border Grid.Column="4" Background="#0f172a" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Margin="4,0,8,0" Padding="10,0">
+                <Border Grid.Column="4" Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Margin="4,0,8,0" Padding="10,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBox x:Name="AddressBar" Grid.Column="0"
+                        <TextBox x:Name="AddressBar" Grid.Column="0" AutomationProperties.Name="Address and Search Bar"
                                  Text="{Binding AddressText, UpdateSourceTrigger=PropertyChanged}"
-                                 Background="Transparent" Foreground="#f8fafc" CaretBrush="#f8fafc" BorderThickness="0"
+                                 Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" CaretBrush="{DynamicResource TextPrimaryBrush}" BorderThickness="0"
                                  VerticalContentAlignment="Center" FontSize="13.5" Height="30">
                             <TextBox.InputBindings>
                                 <KeyBinding Key="Return" Command="{Binding NavigateCommand}" />
                             </TextBox.InputBindings>
                         </TextBox>
-                        <Button Grid.Column="1" Content="{Binding BookmarkStarGlyph}" ToolTip="Bookmark this page (Ctrl+D)"
+                        <Button Grid.Column="1" Content="{Binding BookmarkStarGlyph}" ToolTip="Bookmark this page (Ctrl+D)" AutomationProperties.Name="Bookmark Page"
                                 Command="{Binding ToggleBookmarkCommand}" Style="{StaticResource NavButtonStyle}" Width="28" Height="28" Margin="0" />
-                        <!-- Profiles Drawer -->
-                    <StackPanel Grid.Row="0" Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel Margin="0,0,0,8">
-                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
-                            <TextBlock Text="Profiles" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
-                        </DockPanel>
-                        <Button Content="Manage Profiles..." Command="{Binding OpenManageProfilesCommand}" Padding="10,5" Margin="0,0,0,10" HorizontalAlignment="Left" />
-                    </StackPanel>
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Profiles}" Background="Transparent" BorderThickness="0"
-                             Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Button Command="{Binding DataContext.SwitchProfileCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                        CommandParameter="{Binding}" HorizontalContentAlignment="Left" Background="#0f172a" Foreground="#f8fafc"
-                                        BorderBrush="#334155" BorderThickness="1" Padding="10,8" Margin="0,0,0,6" Cursor="Hand">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse Width="10" Height="10" Fill="{Binding AccentColor}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                    </StackPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                    <!-- Permissions Drawer -->
-                    <StackPanel Grid.Row="0" Visibility="{Binding IsPermissionsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel Margin="0,0,0,8">
-                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
-                            <TextBlock Text="Site Permissions" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
-                        </DockPanel>
-                        <Button Content="Reset All Permissions" Command="{Binding ClearPermissionsCommand}" Padding="8,4" Margin="0,0,0,10" HorizontalAlignment="Left" />
-                    </StackPanel>
-                    <ListBox Grid.Row="1" ItemsSource="{Binding Permissions}" Background="Transparent" BorderThickness="0"
-                             Visibility="{Binding IsPermissionsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="#0f172a" CornerRadius="6" Padding="8" Margin="0,0,0,6">
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right" Content="✕"
-                                                Command="{Binding DataContext.DeletePermissionCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                                CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding Origin}" Foreground="#f8fafc" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Foreground="#94a3b8" FontSize="11">
-                                                <Run Text="{Binding PermissionKind}" />
-                                                <Run Text=" — " />
-                                                <Run Text="{Binding Decision}" />
-                                            </TextBlock>
-                                        </StackPanel>
-                                    </DockPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </Grid>
+                    </Grid>
                 </Border>
 
-                <ComboBox Grid.Column="5" Width="110" Height="28" Margin="0,0,6,0"
-                          ItemsSource="{Binding SearchEnginePresets}"
-                          SelectedItem="{Binding SelectedSearchEngine}"
-                          DisplayMemberPath="Name"
-                          ToolTip="Default Search Engine" />
+                <Button Grid.Column="5" Content="◫" ToolTip="Toggle Split Screen" AutomationProperties.Name="Toggle Split Screen" Command="{Binding ToggleSplitScreenCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="6" Content="▤" ToolTip="Toggle Horizontal/Vertical Tabs" AutomationProperties.Name="Toggle Tab Layout" Command="{Binding ToggleTabLayoutCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="7" Content="★" ToolTip="Bookmarks (Ctrl+Shift+O)" AutomationProperties.Name="Bookmarks" Command="{Binding ToggleBookmarksPanelCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="8" Content="◷" ToolTip="History (Ctrl+H)" AutomationProperties.Name="History" Command="{Binding ToggleHistoryPanelCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="9" Content="↓" ToolTip="Downloads (Ctrl+J)" AutomationProperties.Name="Downloads" Command="{Binding ToggleDownloadsPanelCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="10" Content="🔍" ToolTip="Find in Page (Ctrl+F)" AutomationProperties.Name="Find in Page" Command="{Binding ToggleFindBarCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="11" Content="🛡" ToolTip="Site Permissions" AutomationProperties.Name="Site Permissions" Command="{Binding TogglePermissionsPanelCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="12" Content="⚙" ToolTip="Settings (Ctrl+,)" AutomationProperties.Name="Settings" Command="{Binding ToggleSettingsPanelCommand}" Style="{StaticResource NavButtonStyle}" />
 
-                <Button Grid.Column="6" Content="★" ToolTip="Bookmarks (Ctrl+Shift+O)" Command="{Binding ToggleBookmarksPanelCommand}" Style="{StaticResource NavButtonStyle}" />
-                <Button Grid.Column="7" Content="◷" ToolTip="History (Ctrl+H)" Command="{Binding ToggleHistoryPanelCommand}" Style="{StaticResource NavButtonStyle}" />
-                <Button Grid.Column="8" Content="↓" ToolTip="Downloads (Ctrl+J)" Command="{Binding ToggleDownloadsPanelCommand}" Style="{StaticResource NavButtonStyle}" />
-                <Button Grid.Column="9" Content="🔍" ToolTip="Find in Page (Ctrl+F)" Command="{Binding ToggleFindBarCommand}" Style="{StaticResource NavButtonStyle}" />
-                <Button Grid.Column="10" Content="🛡" ToolTip="Site Permissions" Command="{Binding TogglePermissionsPanelCommand}" Style="{StaticResource NavButtonStyle}" />
-                <Border Grid.Column="11" CornerRadius="4" Background="#4338ca" Padding="8,4" Margin="2,0,0,0" VerticalAlignment="Center"
+                <Border Grid.Column="13" CornerRadius="4" Background="#4338ca" Padding="8,4" Margin="2,0,0,0" VerticalAlignment="Center"
                         Visibility="{Binding IsPrivateMode, Converter={StaticResource BoolToVisibility}}">
                     <TextBlock Text="PRIVATE" Foreground="#e0e7ff" FontSize="11" FontWeight="Bold" />
                 </Border>
-                <Button Grid.Column="11" Command="{Binding ToggleProfilesPanelCommand}" ToolTip="Profiles"
-                        Background="{Binding ActiveProfileAccent}" Foreground="#f8fafc" BorderThickness="0"
-                        Padding="10,4" Height="28" Cursor="Hand">
+                <Button Grid.Column="13" Command="{Binding ToggleProfilesPanelCommand}" ToolTip="Profiles" AutomationProperties.Name="Profiles"
+                        Background="{Binding ActiveProfileAccent}" Foreground="#f8fafc" BorderThickness="0" Padding="10,4" Height="28" Cursor="Hand">
                     <Button.Style>
                         <Style TargetType="Button">
                             <Setter Property="Visibility" Value="Visible" />
@@ -379,37 +270,113 @@
         </Border>
 
         <!-- Find in Page Bar -->
-        <Border Grid.Row="2" Background="#162032" BorderBrush="#334155" BorderThickness="0,0,0,1" Padding="10,4"
+        <Border Grid.Row="2" Background="{DynamicResource TabStripBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1" Padding="10,4"
                 Visibility="{Binding IsFindBarOpen, Converter={StaticResource BoolToVisibility}}">
             <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Find:" Foreground="#cbd5e1" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" />
+                <TextBlock Text="Find:" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="12" />
                 <TextBox x:Name="FindBox" Width="220" Height="26" Text="{Binding FindQuery, UpdateSourceTrigger=PropertyChanged}"
-                         Background="#0f172a" Foreground="#f8fafc" BorderBrush="#334155" Padding="6,2" VerticalContentAlignment="Center">
+                         Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" Padding="6,2" VerticalContentAlignment="Center">
                     <TextBox.InputBindings>
                         <KeyBinding Key="Return" Command="{Binding FindNextCommand}" />
                     </TextBox.InputBindings>
                 </TextBox>
                 <Button Content="↑" ToolTip="Previous" Command="{Binding FindPreviousCommand}" Style="{StaticResource NavButtonStyle}" Margin="6,0,2,0" Height="26" />
                 <Button Content="↓" ToolTip="Next" Command="{Binding FindNextCommand}" Style="{StaticResource NavButtonStyle}" Height="26" />
-                <TextBlock Text="{Binding FindStatusText}" Foreground="#94a3b8" VerticalAlignment="Center" Margin="8,0" FontSize="12" />
+                <TextBlock Text="{Binding FindStatusText}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="8,0" FontSize="12" />
                 <Button Content="✕" ToolTip="Close (Esc)" Command="{Binding CloseFindBarCommand}" Style="{StaticResource NavButtonStyle}" Height="26" />
             </StackPanel>
         </Border>
 
         <!-- Loading Indicator -->
-        <ProgressBar Grid.Row="3" IsIndeterminate="True" Height="2" Background="#1e293b" Foreground="#38bdf8" BorderThickness="0"
+        <ProgressBar Grid.Row="3" IsIndeterminate="True" Height="2" Background="{DynamicResource ToolbarBackgroundBrush}" Foreground="{DynamicResource AccentBrush}" BorderThickness="0"
                      Visibility="{Binding IsLoading, Converter={StaticResource BoolToVisibility}}" />
 
-        <!-- WebView2 Host + Side Drawer -->
+        <!-- Main Content: Optional Vertical Tab Sidebar + 1 or 2 Split Browser Panes + Side Drawer -->
         <Grid Grid.Row="4">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <ContentControl x:Name="BrowserHost" Grid.Column="0" />
+            <!-- Vertical Tab & Workspace Sidebar -->
+            <Border Grid.Column="0" Width="230" Background="{DynamicResource TabStripBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,0"
+                    Visibility="{Binding IsVerticalTabs, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBlock Text="Workspace" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,4" />
+                        <ComboBox ItemsSource="{Binding Workspaces}" SelectedItem="{Binding ActiveWorkspace}" DisplayMemberPath="Name" Height="28" Margin="0,0,0,6" />
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="+" Command="{Binding CreateWorkspaceCommand}" Width="28" Height="26" Margin="4,0,0,0" ToolTip="Create Workspace" />
+                            <TextBox Text="{Binding NewWorkspaceName, UpdateSourceTrigger=PropertyChanged}" Height="26" Padding="6,2"
+                                     Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" VerticalContentAlignment="Center" />
+                        </DockPanel>
+                        <Button Content="+ New Tab" Command="{Binding NewTabCommand}" Padding="8,5" HorizontalAlignment="Stretch" />
+                    </StackPanel>
 
-            <Border Grid.Column="1" Width="340" Background="#1e293b" BorderBrush="#334155" BorderThickness="1,0,0,0"
+                    <ListBox ItemsSource="{Binding Tabs}" SelectedItem="{Binding ActiveTab}" Background="Transparent" BorderThickness="0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                    <Button DockPanel.Dock="Right" Content="✕" Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
+                                    <Button Content="{Binding Title}" HorizontalContentAlignment="Left" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderThickness="0"
+                                            Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Cursor="Hand" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Primary + Split Browser Panes -->
+            <Grid Grid.Column="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" PreviewMouseDown="PrimaryPane_PreviewMouseDown" BorderThickness="2">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsSplitScreen}" Value="True" />
+                                        <Condition Binding="{Binding IsPrimaryPaneFocused}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <ContentControl x:Name="BrowserHost" AutomationProperties.Name="Primary Browser Pane" />
+                </Border>
+
+                <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Center" VerticalAlignment="Stretch"
+                              Background="{DynamicResource BorderSubtleBrush}"
+                              Visibility="{Binding IsSplitScreen, Converter={StaticResource BoolToVisibility}}" />
+
+                <Border Grid.Column="2" Width="520" PreviewMouseDown="SecondaryPane_PreviewMouseDown" BorderThickness="2"
+                        Visibility="{Binding IsSplitScreen, Converter={StaticResource BoolToVisibility}}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="BorderBrush" Value="Transparent" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSecondaryPaneFocused}" Value="True">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <ContentControl x:Name="SplitBrowserHost" AutomationProperties.Name="Secondary Split Browser Pane" />
+                </Border>
+            </Grid>
+
+            <!-- Side Drawer -->
+            <Border Grid.Column="2" Width="340" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1,0,0,0"
                     Visibility="{Binding IsDrawerOpen, Converter={StaticResource BoolToVisibility}}">
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
@@ -421,26 +388,23 @@
                     <StackPanel Grid.Row="0" Visibility="{Binding IsBookmarksDrawerVisible, Converter={StaticResource BoolToVisibility}}">
                         <DockPanel Margin="0,0,0,8">
                             <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
-                            <TextBlock Text="Bookmarks" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="Bookmarks" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" />
                         </DockPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                             <Button Content="Import HTML" Command="{Binding ImportBookmarksCommand}" Padding="8,4" Margin="0,0,6,0" />
                             <Button Content="Export HTML" Command="{Binding ExportBookmarksCommand}" Padding="8,4" />
                         </StackPanel>
                         <TextBox Text="{Binding BookmarkSearchQuery, UpdateSourceTrigger=PropertyChanged}" Height="28" Padding="6,2" Margin="0,0,0,8"
-                                 Background="#0f172a" Foreground="#f8fafc" BorderBrush="#334155" VerticalContentAlignment="Center" />
+                                 Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" VerticalContentAlignment="Center" />
                     </StackPanel>
                     <ListBox Grid.Row="1" ItemsSource="{Binding Bookmarks}" Background="Transparent" BorderThickness="0"
                              Visibility="{Binding IsBookmarksDrawerVisible, Converter={StaticResource BoolToVisibility}}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel Margin="0,2">
-                                    <Button DockPanel.Dock="Right" Content="✕"
-                                            Command="{Binding DataContext.DeleteBookmarkCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                            CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
-                                    <Button Content="{Binding Title}" HorizontalContentAlignment="Left" Background="Transparent" Foreground="#e2e8f0" BorderThickness="0"
-                                            Command="{Binding DataContext.OpenBookmarkCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                            CommandParameter="{Binding}" Cursor="Hand" />
+                                    <Button DockPanel.Dock="Right" Content="✕" Command="{Binding DataContext.DeleteBookmarkCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
+                                    <Button Content="{Binding Title}" HorizontalContentAlignment="Left" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderThickness="0"
+                                            Command="{Binding DataContext.OpenBookmarkCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Cursor="Hand" />
                                 </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -450,26 +414,23 @@
                     <StackPanel Grid.Row="0" Visibility="{Binding IsHistoryDrawerVisible, Converter={StaticResource BoolToVisibility}}">
                         <DockPanel Margin="0,0,0,8">
                             <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
-                            <TextBlock Text="History" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="History" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" />
                         </DockPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                             <Button Content="Clear All History" Command="{Binding ClearHistoryCommand}" Padding="8,4" Margin="0,0,6,0" />
                             <Button Content="Clear Data..." Command="{Binding ClearBrowsingDataCommand}" Padding="8,4" />
                         </StackPanel>
                         <TextBox Text="{Binding HistorySearchQuery, UpdateSourceTrigger=PropertyChanged}" Height="28" Padding="6,2" Margin="0,0,0,8"
-                                 Background="#0f172a" Foreground="#f8fafc" BorderBrush="#334155" VerticalContentAlignment="Center" />
+                                 Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" VerticalContentAlignment="Center" />
                     </StackPanel>
                     <ListBox Grid.Row="1" ItemsSource="{Binding HistoryEntries}" Background="Transparent" BorderThickness="0"
                              Visibility="{Binding IsHistoryDrawerVisible, Converter={StaticResource BoolToVisibility}}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel Margin="0,2">
-                                    <Button DockPanel.Dock="Right" Content="✕"
-                                            Command="{Binding DataContext.DeleteHistoryEntryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                            CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
-                                    <Button Content="{Binding Title}" HorizontalContentAlignment="Left" Background="Transparent" Foreground="#e2e8f0" BorderThickness="0"
-                                            Command="{Binding DataContext.OpenHistoryEntryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                            CommandParameter="{Binding}" Cursor="Hand" />
+                                    <Button DockPanel.Dock="Right" Content="✕" Command="{Binding DataContext.DeleteHistoryEntryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
+                                    <Button Content="{Binding Title}" HorizontalContentAlignment="Left" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}" BorderThickness="0"
+                                            Command="{Binding DataContext.OpenHistoryEntryCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Cursor="Hand" />
                                 </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -478,23 +439,20 @@
                     <!-- Downloads Drawer -->
                     <DockPanel Grid.Row="0" Margin="0,0,0,8" Visibility="{Binding IsDownloadsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
                         <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
-                        <TextBlock Text="Downloads" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="Downloads" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" />
                     </DockPanel>
                     <ListBox Grid.Row="1" ItemsSource="{Binding Downloads}" Background="Transparent" BorderThickness="0"
                              Visibility="{Binding IsDownloadsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="#0f172a" CornerRadius="6" Padding="8" Margin="0,0,0,6">
+                                <Border Background="{DynamicResource InputBackgroundBrush}" CornerRadius="6" Padding="8" Margin="0,0,0,6">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding FileName}" Foreground="#f8fafc" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding ProgressText}" Foreground="#94a3b8" FontSize="11" Margin="0,2,0,4" />
-                                        <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Height="4"
-                                                     Visibility="{Binding IsInProgress, Converter={StaticResource BoolToVisibility}}" Margin="0,0,0,4" />
+                                        <TextBlock Text="{Binding FileName}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding ProgressText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" Margin="0,2,0,4" />
+                                        <ProgressBar Value="{Binding ProgressPercent, Mode=OneWay}" Maximum="100" Height="4" Visibility="{Binding IsInProgress, Converter={StaticResource BoolToVisibility}}" Margin="0,0,0,4" />
                                         <StackPanel Orientation="Horizontal">
-                                            <Button Content="Cancel" Command="{Binding CancelCommand}" Padding="6,2" Margin="0,0,4,0"
-                                                    Visibility="{Binding IsInProgress, Converter={StaticResource BoolToVisibility}}" />
-                                            <Button Content="Open" Command="{Binding OpenFileCommand}" Padding="6,2" Margin="0,0,4,0"
-                                                    Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Content="Cancel" Command="{Binding CancelCommand}" Padding="6,2" Margin="0,0,4,0" Visibility="{Binding IsInProgress, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Content="Open" Command="{Binding OpenFileCommand}" Padding="6,2" Margin="0,0,4,0" Visibility="{Binding IsCompleted, Converter={StaticResource BoolToVisibility}}" />
                                             <Button Content="Show in Folder" Command="{Binding RevealInExplorerCommand}" Padding="6,2" />
                                         </StackPanel>
                                     </StackPanel>
@@ -502,11 +460,12 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+
                     <!-- Profiles Drawer -->
                     <StackPanel Grid.Row="0" Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
                         <DockPanel Margin="0,0,0,8">
                             <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
-                            <TextBlock Text="Profiles" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="Profiles" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" />
                         </DockPanel>
                         <Button Content="Manage Profiles..." Command="{Binding OpenManageProfilesCommand}" Padding="10,5" Margin="0,0,0,10" HorizontalAlignment="Left" />
                     </StackPanel>
@@ -515,8 +474,8 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Button Command="{Binding DataContext.SwitchProfileCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                        CommandParameter="{Binding}" HorizontalContentAlignment="Left" Background="#0f172a" Foreground="#f8fafc"
-                                        BorderBrush="#334155" BorderThickness="1" Padding="10,8" Margin="0,0,0,6" Cursor="Hand">
+                                        CommandParameter="{Binding}" HorizontalContentAlignment="Left" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="10,8" Margin="0,0,0,6" Cursor="Hand">
                                     <StackPanel Orientation="Horizontal">
                                         <Ellipse Width="10" Height="10" Fill="{Binding AccentColor}" Margin="0,0,8,0" VerticalAlignment="Center" />
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
@@ -525,11 +484,12 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+
                     <!-- Permissions Drawer -->
                     <StackPanel Grid.Row="0" Visibility="{Binding IsPermissionsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
                         <DockPanel Margin="0,0,0,8">
                             <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
-                            <TextBlock Text="Site Permissions" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="Site Permissions" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" />
                         </DockPanel>
                         <Button Content="Reset All Permissions" Command="{Binding ClearPermissionsCommand}" Padding="8,4" Margin="0,0,0,10" HorizontalAlignment="Left" />
                     </StackPanel>
@@ -537,14 +497,12 @@
                              Visibility="{Binding IsPermissionsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="#0f172a" CornerRadius="6" Padding="8" Margin="0,0,0,6">
+                                <Border Background="{DynamicResource InputBackgroundBrush}" CornerRadius="6" Padding="8" Margin="0,0,0,6">
                                     <DockPanel>
-                                        <Button DockPanel.Dock="Right" Content="✕"
-                                                Command="{Binding DataContext.DeletePermissionCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                                CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
+                                        <Button DockPanel.Dock="Right" Content="✕" Command="{Binding DataContext.DeletePermissionCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Style="{StaticResource TabCloseButtonStyle}" />
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Origin}" Foreground="#f8fafc" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Foreground="#94a3b8" FontSize="11">
+                                            <TextBlock Text="{Binding Origin}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11">
                                                 <Run Text="{Binding PermissionKind}" />
                                                 <Run Text=" — " />
                                                 <Run Text="{Binding Decision}" />
@@ -555,15 +513,39 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+
+                    <!-- Unified Settings Drawer -->
+                    <StackPanel Grid.Row="0" Grid.RowSpan="2" Visibility="{Binding IsSettingsDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Margin="0,0,0,12">
+                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
+                            <TextBlock Text="Settings" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="16" FontWeight="SemiBold" />
+                        </DockPanel>
+
+                        <TextBlock Text="Theme" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                        <ComboBox ItemsSource="{Binding ThemeModes}" SelectedItem="{Binding SelectedThemeMode}" Height="28" Margin="0,0,0,12" AutomationProperties.Name="Theme Mode" />
+
+                        <TextBlock Text="Tab Layout" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                        <ComboBox ItemsSource="{Binding TabLayouts}" SelectedItem="{Binding SelectedTabLayout}" Height="28" Margin="0,0,0,12" AutomationProperties.Name="Tab Layout" />
+
+                        <TextBlock Text="Default Search Engine" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                        <ComboBox ItemsSource="{Binding SearchEnginePresets}" SelectedItem="{Binding SelectedSearchEngine}" DisplayMemberPath="Name" Height="28" Margin="0,0,0,12" AutomationProperties.Name="Default Search Engine" />
+
+                        <TextBlock Text="Homepage" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                        <TextBox Text="{Binding HomepageUrl, UpdateSourceTrigger=LostFocus}" Height="28" Padding="6,2" Margin="0,0,0,16"
+                                 Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" VerticalContentAlignment="Center" />
+
+                        <Button Content="Site Permissions..." Command="{Binding TogglePermissionsPanelCommand}" Padding="10,6" Margin="0,0,0,8" HorizontalAlignment="Left" />
+                        <Button Content="Clear Browsing Data..." Command="{Binding ClearBrowsingDataCommand}" Padding="10,6" HorizontalAlignment="Left" />
+                    </StackPanel>
                 </Grid>
             </Border>
         </Grid>
 
         <!-- Status Bar -->
-        <Border Grid.Row="5" Background="#1e293b" BorderBrush="#334155" BorderThickness="0,1,0,0" Padding="10,0">
+        <Border Grid.Row="5" Background="{DynamicResource ToolbarBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="10,0">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding ZoomPercentText}" Foreground="#94a3b8" FontSize="11.5" VerticalAlignment="Center" Margin="12,0,0,0" />
-                <TextBlock Text="{Binding StatusText}" Foreground="#94a3b8" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock DockPanel.Dock="Right" Text="{Binding ZoomPercentText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
         </Border>
     </Grid>

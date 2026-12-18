@@ -88,6 +88,9 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IProfileService, ProfileService>();
         services.AddSingleton<IPermissionService, PermissionService>();
         services.AddSingleton<IClearBrowsingDataService, ClearBrowsingDataService>();
+        services.AddSingleton<IWorkspaceService, WorkspaceService>();
+        services.AddSingleton<IThemePreferenceService, ThemePreferenceService>();
+        services.AddSingleton<IAppThemeApplier, AppThemeApplier>();
         services.AddSingleton<ISearchEngineService, SearchEngineService>();
         services.AddSingleton<IBookmarkService, BookmarkService>();
         services.AddSingleton<IHistoryService, HistoryService>();
