@@ -3,8 +3,10 @@ using System.IO;
 using System.Windows;
 using Lightbringer.Admin;
 using Lightbringer.Application.Services;
+using Lightbringer.Application.Tabs;
 using Lightbringer.Core.Engine;
 using Lightbringer.Core.Services;
+using Lightbringer.Desktop.Services;
 using Lightbringer.Desktop.ViewModels;
 using Lightbringer.Storage;
 using Lightbringer.WebView2;
@@ -52,9 +54,9 @@ public partial class App : System.Windows.Application
         Directory.CreateDirectory(paths.ProfilesRootDirectory);
         PrivateTempSweeper.SweepOrphanedFolders(paths.PrivateTempRootDirectory);
 
-        using (var scope = _serviceProvider.CreateScope())
+        var dbFactory = _serviceProvider.GetRequiredService<IDbContextFactory<LightbringerDbContext>>();
+        using (var db = dbFactory.CreateDbContext())
         {
-            var db = scope.ServiceProvider.GetRequiredService<LightbringerDbContext>();
             db.Database.EnsureCreated();
         }
 
@@ -74,7 +76,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<ISecureUriValidator, SecureUriValidator>();
         services.AddSingleton<SqlitePragmaConnectionInterceptor>();
 
-        services.AddDbContext<LightbringerDbContext>((sp, options) =>
+        services.AddDbContextFactory<LightbringerDbContext>((sp, options) =>
         {
             var paths = sp.GetRequiredService<IBrowserPaths>();
             var interceptor = sp.GetRequiredService<SqlitePragmaConnectionInterceptor>();
@@ -82,10 +84,15 @@ public partial class App : System.Windows.Application
                    .AddInterceptors(interceptor);
         });
 
+        services.AddSingleton<ISessionSnapshotService, SessionSnapshotService>();
+        services.AddSingleton<IWindowService, WindowService>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<AuditLogger>();
-        services.AddSingleton<IBrowserEngine, WebView2BrowserEngine>();
-        services.AddSingleton<MainWindowViewModel>();
-        services.AddSingleton<MainWindow>();
+
+        services.AddTransient<ITabManager, TabManager>();
+        services.AddTransient<IBrowserEngine, WebView2BrowserEngine>();
+        services.AddSingleton<Func<IBrowserEngine>>(sp => () => sp.GetRequiredService<IBrowserEngine>());
+        services.AddTransient<MainWindowViewModel>();
+        services.AddTransient<MainWindow>();
     }
 }

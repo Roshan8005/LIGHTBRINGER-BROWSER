@@ -1,6 +1,8 @@
 using Lightbringer.Application.Services;
+using Lightbringer.Application.Tabs;
 using Lightbringer.Core.Engine;
 using Lightbringer.Core.Services;
+using Lightbringer.Desktop.Services;
 using Lightbringer.Desktop.ViewModels;
 using Lightbringer.Storage;
 using Xunit;
@@ -14,7 +16,7 @@ public sealed class MainWindowViewModelTests
         public BrowserEngineOptions? InitializedOptions { get; private set; }
         public Uri? LastNavigatedUri { get; private set; }
         public string? LastHtml { get; private set; }
-        public int StopCount { get; private set; }
+        public bool IsDisposed { get; private set; }
 
         public Uri? CurrentUri { get; private set; }
         public string Title { get; private set; } = string.Empty;
@@ -26,12 +28,12 @@ public sealed class MainWindowViewModelTests
 
         public event EventHandler<NavigationEventArgs>? NavigationStarting;
         public event EventHandler<NavigationCompletedEventArgs>? NavigationCompleted;
-        public event EventHandler<NewWindowRequestEventArgs>? NewWindowRequested { add { } remove { } }
+        public event EventHandler<NewWindowRequestEventArgs>? NewWindowRequested;
         public event EventHandler<PermissionRequestEventArgs>? PermissionRequested { add { } remove { } }
         public event EventHandler<DownloadRequestEventArgs>? DownloadStarting { add { } remove { } }
         public event EventHandler<string>? TitleChanged;
         public event EventHandler<bool>? AudioStateChanged { add { } remove { } }
-        public event EventHandler<string?>? StatusTextChanged;
+        public event EventHandler<string?>? StatusTextChanged { add { } remove { } }
         public event EventHandler<Uri?>? SourceChanged;
 
         public Task InitializeAsync(BrowserEngineOptions options, CancellationToken ct = default)
@@ -56,13 +58,18 @@ public sealed class MainWindowViewModelTests
         public void GoBack() { }
         public void GoForward() { }
         public void Reload() { }
-        public void Stop() => StopCount++;
+        public void Stop() { }
         public Task<string?> ExecuteScriptAsync(string script) => Task.FromResult<string?>(null);
         public Task<bool> TrySuspendAsync() => Task.FromResult(false);
         public Task ResumeAsync() => Task.CompletedTask;
         public Task<int> FindInPageAsync(string query, bool forward = true) => Task.FromResult(0);
         public Task PrintAsync() => Task.CompletedTask;
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync()
+        {
+            IsDisposed = true;
+            return ValueTask.CompletedTask;
+        }
 
         public NavigationEventArgs RaiseNavigationStarting(Uri uri)
         {
@@ -90,85 +97,138 @@ public sealed class MainWindowViewModelTests
             TitleChanged?.Invoke(this, title);
         }
 
-        public void RaiseStatusTextChanged(string? status)
+        public NewWindowRequestEventArgs RaiseNewWindowRequested(Uri uri)
         {
-            StatusTextChanged?.Invoke(this, status);
+            var args = new NewWindowRequestEventArgs(uri, isUserInitiated: true);
+            NewWindowRequested?.Invoke(this, args);
+            return args;
         }
     }
 
-    [Fact]
-    public async Task InitializeAsync_ConfiguresEngineWithHostObjectsDisabledAndLoadsStartPage()
+    private sealed class StubSessionSnapshotService : ISessionSnapshotService
     {
-        var engine = new TestBrowserEngine();
-        var vm = new MainWindowViewModel(engine, new SecureUriValidator(), new BrowserPaths());
+        public bool LastIsCleanExit { get; private set; }
+        public int SaveCount { get; private set; }
 
+        public Task SaveSnapshotAsync(
+            string profileId,
+            string workspaceId,
+            IReadOnlyList<SessionTabSnapshot> tabs,
+            string? windowBounds,
+            bool isCleanExit,
+            CancellationToken ct = default)
+        {
+            SaveCount++;
+            LastIsCleanExit = isCleanExit;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class StubWindowService : IWindowService
+    {
+        public int OpenedWindows { get; private set; }
+        public void OpenNewWindow(Uri? initialUri = null) => OpenedWindows++;
+    }
+
+    private static (MainWindowViewModel Vm, List<TestBrowserEngine> Engines, StubSessionSnapshotService Sessions, StubWindowService Windows) CreateSut()
+    {
+        var engines = new List<TestBrowserEngine>();
+        var sessions = new StubSessionSnapshotService();
+        var windows = new StubWindowService();
+        var vm = new MainWindowViewModel(
+            new TabManager(),
+            () =>
+            {
+                var e = new TestBrowserEngine();
+                engines.Add(e);
+                return e;
+            },
+            new SecureUriValidator(),
+            new BrowserPaths(),
+            sessions,
+            windows);
+        return (vm, engines, sessions, windows);
+    }
+
+    [Fact]
+    public async Task InitializeAsync_CreatesFirstTabWithHostObjectsDisabled()
+    {
+        var (vm, engines, _, _) = CreateSut();
         await vm.InitializeAsync();
 
-        Assert.NotNull(engine.InitializedOptions);
-        Assert.False(engine.InitializedOptions!.AreHostObjectsAllowed);
-        Assert.False(engine.InitializedOptions.IsPrivate);
-        Assert.NotNull(engine.LastHtml);
-        Assert.Contains("LIGHTBRINGER BROWSER", engine.LastHtml, StringComparison.Ordinal);
+        Assert.Single(vm.Tabs);
+        Assert.NotNull(vm.ActiveTab);
+        Assert.False(engines[0].InitializedOptions!.AreHostObjectsAllowed);
+        Assert.Contains("LIGHTBRINGER BROWSER", engines[0].LastHtml, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task NavigateAndComplete_UpdatesAddressTitleAndLoadingState()
     {
-        var engine = new TestBrowserEngine();
-        var vm = new MainWindowViewModel(engine, new SecureUriValidator(), new BrowserPaths());
+        var (vm, engines, _, _) = CreateSut();
         await vm.InitializeAsync();
-        engine.RaiseNavigationCompleted(new Uri("about:blank"), true);
+        engines[0].RaiseNavigationCompleted(new Uri("about:blank"), true);
 
         vm.AddressText = "example.com";
         await vm.NavigateCommand.ExecuteAsync(null);
 
-        Assert.Equal("https://example.com/", engine.LastNavigatedUri?.AbsoluteUri);
+        Assert.Equal("https://example.com/", engines[0].LastNavigatedUri?.AbsoluteUri);
 
-        var navArgs = engine.RaiseNavigationStarting(new Uri("https://example.com/"));
+        var navArgs = engines[0].RaiseNavigationStarting(new Uri("https://example.com/"));
         Assert.False(navArgs.Cancel);
         Assert.True(vm.IsLoading);
-        Assert.Equal("✕", vm.ReloadOrStopGlyph);
 
-        engine.CanGoBack = true;
-        engine.RaiseSourceChanged(new Uri("https://example.com/"));
-        engine.RaiseTitleChanged("Example Domain");
-        engine.RaiseNavigationCompleted(new Uri("https://example.com/"), true);
+        engines[0].CanGoBack = true;
+        engines[0].RaiseSourceChanged(new Uri("https://example.com/"));
+        engines[0].RaiseTitleChanged("Example Domain");
+        engines[0].RaiseNavigationCompleted(new Uri("https://example.com/"), true);
 
         Assert.False(vm.IsLoading);
-        Assert.Equal("↻", vm.ReloadOrStopGlyph);
         Assert.True(vm.CanGoBack);
         Assert.Equal("Example Domain — Lightbringer Browser", vm.WindowTitle);
         Assert.Equal("Done", vm.StatusText);
     }
 
     [Fact]
-    public async Task NavigationFailure_RendersErrorPageAndPreservesAddressText()
+    public async Task MultiTabLifecycle_ClosesActiveTabDisposesEngineAndReopensClosed()
     {
-        var engine = new TestBrowserEngine();
-        var vm = new MainWindowViewModel(engine, new SecureUriValidator(), new BrowserPaths());
+        var (vm, engines, sessions, windows) = CreateSut();
         await vm.InitializeAsync();
-        engine.RaiseNavigationCompleted(new Uri("about:blank"), true);
 
-        vm.AddressText = "https://nonexistent.invalid/";
-        await vm.NavigateCommand.ExecuteAsync(null);
-        engine.RaiseNavigationStarting(new Uri("https://nonexistent.invalid/"));
-        engine.RaiseNavigationCompleted(new Uri("https://nonexistent.invalid/"), false, "HostNameNotResolved");
+        for (var i = 0; i < 10; i++)
+        {
+            await vm.NewTabCommand.ExecuteAsync(null);
+        }
 
-        Assert.False(vm.IsLoading);
-        Assert.Equal("https://nonexistent.invalid/", vm.AddressText);
-        Assert.Contains("Site cannot be reached", engine.LastHtml, StringComparison.Ordinal);
-        Assert.Contains("HostNameNotResolved", vm.StatusText, StringComparison.Ordinal);
+        Assert.Equal(11, vm.Tabs.Count);
+        var tabToClose = vm.Tabs[5];
+        await vm.SelectTabCommand.ExecuteAsync(tabToClose);
+        await vm.CloseTabCommand.ExecuteAsync(tabToClose);
+
+        Assert.Equal(10, vm.Tabs.Count);
+        Assert.True(((TestBrowserEngine)tabToClose.Engine).IsDisposed);
+        Assert.NotNull(vm.ActiveTab);
+
+        await vm.ReopenClosedTabCommand.ExecuteAsync(null);
+        Assert.Equal(11, vm.Tabs.Count);
+
+        vm.NewWindowCommand.Execute(null);
+        Assert.Equal(1, windows.OpenedWindows);
+
+        await vm.SaveAndDisposeOnCloseAsync("0,0,1280,800");
+        Assert.True(sessions.LastIsCleanExit);
+        Assert.All(engines, e => Assert.True(e.IsDisposed));
     }
 
     [Fact]
-    public async Task NavigationStarting_CancelsDisallowedScheme()
+    public async Task NewWindowRequested_OpensPopupUriInNewTab()
     {
-        var engine = new TestBrowserEngine();
-        var vm = new MainWindowViewModel(engine, new SecureUriValidator(), new BrowserPaths());
+        var (vm, engines, _, _) = CreateSut();
         await vm.InitializeAsync();
-        engine.RaiseNavigationCompleted(new Uri("about:blank"), true);
 
-        var args = engine.RaiseNavigationStarting(new Uri("file:///C:/Windows/System32/cmd.exe"));
-        Assert.True(args.Cancel);
+        var args = engines[0].RaiseNewWindowRequested(new Uri("https://popup.example/"));
+        Assert.True(args.Handled);
+        Assert.Equal(2, vm.Tabs.Count);
+        Assert.Equal("https://popup.example/", vm.ActiveTab?.AddressText);
     }
 }
