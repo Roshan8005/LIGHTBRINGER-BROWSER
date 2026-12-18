@@ -1,0 +1,23 @@
+name: CI Build & Test
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore & Vulnerability Check
+        run: |
+          dotnet restore Lightbringer.sln
+          dotnet list Lightbringer.sln package --vulnerable --include-transitive
+      - name: Build (Release)
+        run: dotnet build Lightbringer.sln -c Release --no-restore
+      - name: Run Unit Tests
+        run: dotnet test tests/Lightbringer.UnitTests -c Release --no-build --verbosity normal

@@ -1,0 +1,14 @@
+# TASKS.md — Phase 1 Execution Board
+
+| ID | Milestone | Priority | Status | Dependencies | Acceptance Gate |
+|---|---|---|---|---|---|
+| M0 | Repository Init & Blueprint | P0 | TODO | None | `dotnet build` & empty xUnit pass in GitHub Actions |
+| M1 | Main Browser Shell | P0 | TODO | M0 | App launches, loads HTTPS sites, handles network errors cleanly |
+| M2 | Tabs & Windows | P0 | TODO | M1 | 10+ tabs stable; closing active tab selects neighbor without leak |
+| M3 | Essential Browsing | P0 | TODO | M2 | Bookmarks/history/downloads CRUD persisted; cancel & progress work |
+| M4 | Profile Isolation | P0 | TODO | M3 | Integration test proves zero cookie/storage overlap across profiles |
+| M5 | Privacy & Permissions | P0 | TODO | M4 | Private mode writes 0 SQLite rows; temp folder deleted on close/restart |
+| M6 | UI, Themes & Workspaces | P1 | TODO | M5 | Keyboard nav works; DPI 100%/125%/150% clean; Light/Dark/System |
+| M7 | Admin Foundations (LCC) | P1 | TODO | M6 | Flags validate & rollback safely; zero hardcoded admin secrets |
+| M8 | Stability & Performance | P0 | TODO | M7 | Kill-process crash test restores tabs; startup/RAM baselines logged |
+| M9 | v1.0.0 Release Candidate | P0 | TODO | M8 | Clean Win10/11 VM install/upgrade/uninstall; signed draft release |
