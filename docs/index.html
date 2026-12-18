@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lightbringer Browser — Independent Windows Web Browser</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #131c2e;
+      --border: #26354d;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top center, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container { max-width: 1020px; margin: 0 auto; padding: 48px 24px; }
+    header { text-align: center; padding: 36px 0 48px; }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    h1 { margin: 0 0 14px; font-size: 44px; letter-spacing: 0.02em; }
+    .subtitle { max-width: 640px; margin: 0 auto 28px; color: var(--muted); font-size: 18px; }
+    .cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-block;
+      padding: 13px 26px;
+      border-radius: 8px;
+      font-weight: 600;
+      text-decoration: none;
+      font-size: 15px;
+    }
+    .btn-primary { background: var(--accent); color: #0b1220; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary { border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+      margin: 40px 0;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 17px; color: var(--text); }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    .pledge {
+      background: rgba(19, 28, 46, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px 28px;
+      margin-top: 24px;
+    }
+    .pledge h2 { margin: 0 0 8px; font-size: 20px; }
+    .pledge p { margin: 0; color: var(--muted); font-size: 14.5px; }
+    footer {
+      text-align: center;
+      margin-top: 56px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="badge">v1.0.0 &bull; Windows 10 / 11 (x64) &bull; Apache-2.0</div>
+      <h1>LIGHTBRINGER BROWSER</h1>
+      <p class="subtitle">
+        A fast, clean, privacy-respecting Windows desktop browser built on .NET 10, WPF, SQLite, and Evergreen WebView2.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/Roshan8005/LIGHTBRINGER-BROWSER/releases/latest">Download for Windows</a>
+        <a class="btn btn-secondary" href="https://github.com/Roshan8005/LIGHTBRINGER-BROWSER">View Source on GitHub</a>
+      </div>
+    </header>
+
+    <section class="grid">
+      <div class="card">
+        <h3>Isolated Profiles</h3>
+        <p>Separate WebView2 UserDataFolders, cookies, bookmarks, history, and downloads per profile with zero cross-profile leakage.</p>
+      </div>
+      <div class="card">
+        <h3>Workspaces &amp; Split-Screen</h3>
+        <p>Switch between Horizontal or Vertical tabs, organize with Workspaces, and browse side-by-side in 2-pane Split-Screen.</p>
+      </div>
+      <div class="card">
+        <h3>Ephemeral Private Windows</h3>
+        <p>Private mode uses isolated temporary folders deleted on close and writes zero rows to local SQLite history or session tables.</p>
+      </div>
+      <div class="card">
+        <h3>Crash Recovery &amp; Suspension</h3>
+        <p>Unclean-exit recovery restores tabs lazily on demand, while idle background tabs suspend to keep RAM usage lean.</p>
+      </div>
+    </section>
+
+    <section class="pledge">
+      <h2>Local-First Privacy Pledge</h2>
+      <p>
+        Lightbringer Browser stores your browsing data locally on your device in SQLite (WAL mode) with zero hidden telemetry,
+        zero forced cloud accounts, and strict security defaults (TLS validation enforced, host objects disabled on web origins).
+      </p>
+    </section>
+
+    <footer>
+      Created by <strong>Roshan Kumar Sah</strong> &bull; Licensed under <a href="https://github.com/Roshan8005/LIGHTBRINGER-BROWSER/blob/main/LICENSE">Apache-2.0</a>
+    </footer>
+  </div>
+</body>
+</html>
