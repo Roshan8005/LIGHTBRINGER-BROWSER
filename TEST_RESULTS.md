@@ -1,5 +1,29 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## Milestone M9 (`feature/m9-release`) — 2026-12-19
+- **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`), Velopack CLI `1.2.161`
+- **Vulnerability Audit (`dotnet list Lightbringer.sln package --vulnerable --include-transitive`):**
+  - **0 vulnerable packages** across all 9 projects (`Core`, `Application`, `Storage`, `WebView2`, `Admin`, `Desktop`, `UnitTests`, `Integration`, `UITests`).
+- **Release Build (`dotnet build Lightbringer.sln -c Release --no-restore`):**
+  - **Result:** `Build succeeded. 0 Warning(s), 0 Error(s)` (19.61s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **46 passed**, 0 failed (3.38s)
+  - `Lightbringer.Integration`: **24 passed**, 0 failed (11.83s)
+  - `Lightbringer.UITests`: **9 passed**, 0 failed (4.90s)
+  - **Total:** **79 passed**, 0 failed.
+- **Self-Contained Publish & Velopack Pack (`win-x64`):**
+  - `dotnet publish src/Lightbringer.Desktop -c Release -r win-x64 --self-contained true -o ./artifacts/publish/win-x64` -> succeeded.
+  - `vpk pack --packId LightbringerBrowser --packVersion 1.0.0 --packDir ./artifacts/publish/win-x64 --mainExe Lightbringer.Desktop.exe --outputDir ./artifacts/releases` -> succeeded (`Verified VelopackApp.Run()`).
+  - **Artifacts & SHA-256 (`./artifacts/releases/SHA256SUMS.txt`):**
+    - `LightbringerBrowser-win-Setup.exe` (`79,284,010` bytes) — `18cd268b4d7f28c0d988f27c660472a205a8b4be5e44ee5a9efc2e9f7b5376a0`
+    - `LightbringerBrowser-win-Portable.zip` (`71,768,889` bytes) — `a6391f5005a2e003f27b9b203cc72a08368644fa3acb73213546994df6ce4d06`
+    - `LightbringerBrowser-1.0.0-full.nupkg` (`71,769,898` bytes) — `0da0de81904f0cc34349f28bd6d5d765a5428d6aee5fa2b28bb763910fe5ac30`
+    - `RELEASES` (`89` bytes) — `63cb585ab1d223864eaa683bee29aa4408d450efe69c0ce4687f9c2f051d55b5`
+    - `releases.win.json` (`272` bytes) — `7938a88293e55ef70479bcbb7c6622c72a3ae48dfbc09149b087a0d57f62967f`
+    - `assets.win.json` (`229` bytes) — `ede34213d03ad928d7c11d1066755d3345507f298ebcab400890418ec00f9d8d`
+- **Published Binary Smoke Test (`./artifacts/publish/win-x64/Lightbringer.Desktop.exe`):**
+  - **Result:** `PublishedBinaryLaunched=True MainWindowTitle='Lightbringer Browser' GracefulExited=True`.
+
 ## Milestone M8 (`feature/m8-stability`) — 2026-12-19
 - **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):**

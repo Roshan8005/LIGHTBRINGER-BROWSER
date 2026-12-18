@@ -5,6 +5,7 @@
     <AssemblyName>Lightbringer.Desktop</AssemblyName>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>Lightbringer.Desktop.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Lightbringer.Core\Lightbringer.Core.csproj" />
@@ -17,6 +18,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Velopack" />
   </ItemGroup>
   <ItemGroup>
     <None Update="appsettings.defaults.json">

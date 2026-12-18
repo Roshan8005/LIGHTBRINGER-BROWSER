@@ -9,6 +9,7 @@ obj/
 TestResults/
 publish/
 releases/
+artifacts/
 *.db
 *.db-shm
 *.db-wal

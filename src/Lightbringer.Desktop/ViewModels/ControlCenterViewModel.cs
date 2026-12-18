@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using Lightbringer.Admin;
 using Lightbringer.Core.Entities;
 using Lightbringer.Core.Services;
+using Lightbringer.Desktop.Services;
 using Lightbringer.WebView2;
 
 namespace Lightbringer.Desktop.ViewModels;
@@ -19,6 +20,7 @@ public sealed partial class ControlCenterViewModel : ObservableObject
     private readonly IEntitlementService _entitlementService;
     private readonly IBrowserPaths _paths;
     private readonly LightbringerDefaults _defaults;
+    private readonly IUpdateCheckService _updateCheckService;
 
     public ControlCenterViewModel(
         IFeatureRegistry featureRegistry,
@@ -26,7 +28,8 @@ public sealed partial class ControlCenterViewModel : ObservableObject
         IProfileService profileService,
         IEntitlementService entitlementService,
         IBrowserPaths paths,
-        LightbringerDefaults defaults)
+        LightbringerDefaults defaults,
+        IUpdateCheckService updateCheckService)
     {
         _featureRegistry = featureRegistry;
         _auditLogger = auditLogger;
@@ -34,6 +37,7 @@ public sealed partial class ControlCenterViewModel : ObservableObject
         _entitlementService = entitlementService;
         _paths = paths;
         _defaults = defaults;
+        _updateCheckService = updateCheckService;
     }
 
     public ObservableCollection<FeatureFlagEntity> FeatureFlags { get; } = new();
@@ -159,5 +163,12 @@ public sealed partial class ControlCenterViewModel : ObservableObject
         RefreshDiagnostics();
         await RefreshFlagsAsync();
         await RefreshAuditLogsAsync();
+    }
+
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+    {
+        StatusMessage = "Checking for updates...";
+        StatusMessage = await _updateCheckService.CheckForUpdatesAsync();
     }
 }
