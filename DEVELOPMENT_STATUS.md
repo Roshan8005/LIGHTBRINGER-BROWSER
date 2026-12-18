@@ -1,9 +1,9 @@
 # DEVELOPMENT_STATUS.md
 
 - **Current Phase:** Phase 1
-- **Current Milestone:** M0 (COMPLETED) -> Next: M1 (Main Browser Shell)
+- **Current Milestone:** M1 (COMPLETED) -> Next: M2 (Tabs & Windows)
 - **Completed Work:**
-  - Architecture spec, locked 2026 dependencies, SQLite DDL, CI/CD workflows.
-  - **M0:** `Lightbringer.sln` with 6 `src/` projects (`Core`, `Application`, `Storage`, `WebView2`, `Admin`, `Desktop`) and 3 `tests/` projects (`UnitTests`, `Integration`, `UITests`), `IBrowserEngine` + domain entities, `LightbringerDbContext` (WAL + `foreign_keys = ON`), `WebView2BrowserEngine`, `SecureUriValidator`, `EntitlementService`/`AuditLogger`, minimal WPF `MainWindow`, and 15 passing tests.
+  - **M0:** Solution & 6 src + 3 test projects, Core/Storage/WebView2/Admin/Desktop foundations, 15 passing tests.
+  - **M1:** Merged `feature/m0-init` into `develop`, branched `feature/m1-shell`. Hosted `WebView2BrowserEngine` in `MainWindow` via `IBrowserEngine` (zero `CoreWebView2` leak in ViewModels), added startup `WebView2RuntimeChecker` prompt, `PrivateTempSweeper` startup cleanup, smart address/search bar, Back/Forward/Reload-Stop/Home, loading progress bar, status bar, title sync, and XSS-safe `BrowserErrorPageBuilder` for DNS/TLS/offline/timeout errors. Verified `Lightbringer.Desktop.exe` launches cleanly (`MainWindowTitle='Lightbringer Browser'`) and 28 tests pass.
 - **Active Blockers:** None.
-- **Next Priority:** Merge `feature/m0-init` to `develop` (or branch `feature/m1-shell`) and execute Milestone M1.
+- **Next Priority:** Merge `feature/m1-shell` to `develop`, branch `feature/m2-tabs`, and execute Milestone M2 (Tabs & Windows).
