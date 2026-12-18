@@ -30,7 +30,7 @@ public sealed class MainWindowViewModelTests
         public event EventHandler<NavigationEventArgs>? NavigationStarting;
         public event EventHandler<NavigationCompletedEventArgs>? NavigationCompleted;
         public event EventHandler<NewWindowRequestEventArgs>? NewWindowRequested;
-        public event EventHandler<PermissionRequestEventArgs>? PermissionRequested { add { } remove { } }
+        public event EventHandler<PermissionRequestEventArgs>? PermissionRequested;
         public event EventHandler<DownloadRequestEventArgs>? DownloadStarting;
         public event EventHandler<string>? TitleChanged;
         public event EventHandler<bool>? AudioStateChanged { add { } remove { } }
@@ -65,6 +65,14 @@ public sealed class MainWindowViewModelTests
         public Task ResumeAsync() => Task.CompletedTask;
         public Task<int> FindInPageAsync(string query, bool forward = true) => Task.FromResult(1);
         public Task PrintAsync() => Task.CompletedTask;
+        public Task ClearBrowsingDataAsync() => Task.CompletedTask;
+
+        public PermissionRequestEventArgs RaisePermissionRequested(string origin, PermissionKind kind)
+        {
+            var args = new PermissionRequestEventArgs(origin, kind, isUserInitiated: true);
+            PermissionRequested?.Invoke(this, args);
+            return args;
+        }
 
         public ValueTask DisposeAsync()
         {
@@ -116,8 +124,10 @@ public sealed class MainWindowViewModelTests
     private sealed class StubSessionSnapshotService : ISessionSnapshotService
     {
         public bool LastIsCleanExit { get; private set; }
+        public int SaveCount { get; private set; }
         public Task SaveSnapshotAsync(string profileId, string workspaceId, IReadOnlyList<SessionTabSnapshot> tabs, string? windowBounds, bool isCleanExit, CancellationToken ct = default)
         {
+            SaveCount++;
             LastIsCleanExit = isCleanExit;
             return Task.CompletedTask;
         }
@@ -126,7 +136,9 @@ public sealed class MainWindowViewModelTests
     private sealed class StubWindowService : IWindowService
     {
         public int OpenedWindows { get; private set; }
+        public int OpenedPrivateWindows { get; private set; }
         public void OpenNewWindow(Uri? initialUri = null, string? profileId = null) => OpenedWindows++;
+        public void OpenPrivateWindow(Uri? initialUri = null) => OpenedPrivateWindows++;
         public void OpenManageProfilesDialog(Func<Task> onClosedRefresh) { }
     }
 
@@ -179,10 +191,32 @@ public sealed class MainWindowViewModelTests
     private sealed class StubDialogService : IDialogService
     {
         public bool ConfirmDangerousResult { get; set; }
+        public PermissionPromptResult PermissionResult { get; set; } = new(PermissionDecision.Allow, true);
         public bool ConfirmDangerousDownload(string fileName, Uri sourceUri) => ConfirmDangerousResult;
         public bool ConfirmDeleteProfile(string profileName) => true;
+        public PermissionPromptResult PromptPermission(string origin, PermissionKind kind) => PermissionResult;
+        public ClearBrowsingDataOptions? PromptClearBrowsingData() => null;
         public string? ShowSaveHtmlDialog(string defaultFileName) => null;
         public string? ShowOpenHtmlDialog() => null;
+    }
+
+    private sealed class StubPermissionService : IPermissionService
+    {
+        public int SetCount { get; private set; }
+        public Task<PermissionDecision?> GetDecisionAsync(string profileId, string origin, PermissionKind kind, CancellationToken ct = default) => Task.FromResult<PermissionDecision?>(null);
+        public Task SetDecisionAsync(string profileId, string origin, PermissionKind kind, PermissionDecision decision, bool isPrivate, CancellationToken ct = default)
+        {
+            if (!isPrivate) SetCount++;
+            return Task.CompletedTask;
+        }
+        public Task<IReadOnlyList<PermissionEntity>> GetPermissionsAsync(string profileId, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<PermissionEntity>>([]);
+        public Task DeletePermissionAsync(string permissionId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task ClearPermissionsAsync(string profileId, CancellationToken ct = default) => Task.CompletedTask;
+    }
+
+    private sealed class StubClearBrowsingDataService : IClearBrowsingDataService
+    {
+        public Task ClearAsync(string profileId, ClearBrowsingDataOptions options, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class StubProfileService : IProfileService
@@ -203,12 +237,13 @@ public sealed class MainWindowViewModelTests
         public void EnsureProfileFolderHealthy(ProfileEntity profile) { }
     }
 
-    private static (MainWindowViewModel Vm, List<TestBrowserEngine> Engines, StubSessionSnapshotService Sessions, StubWindowService Windows, StubDialogService Dialogs) CreateSut()
+    private static (MainWindowViewModel Vm, List<TestBrowserEngine> Engines, StubSessionSnapshotService Sessions, StubWindowService Windows, StubDialogService Dialogs, StubPermissionService Perms) CreateSut(string? customRoot = null)
     {
         var engines = new List<TestBrowserEngine>();
         var sessions = new StubSessionSnapshotService();
         var windows = new StubWindowService();
         var dialogs = new StubDialogService();
+        var perms = new StubPermissionService();
         var vm = new MainWindowViewModel(
             new TabManager(),
             () =>
@@ -218,7 +253,7 @@ public sealed class MainWindowViewModelTests
                 return e;
             },
             new SecureUriValidator(),
-            new BrowserPaths(),
+            new BrowserPaths(customRoot),
             sessions,
             windows,
             new StubSearchEngineService(),
@@ -226,14 +261,16 @@ public sealed class MainWindowViewModelTests
             new StubHistoryService(),
             new StubDownloadManager(),
             dialogs,
-            new StubProfileService());
-        return (vm, engines, sessions, windows, dialogs);
+            new StubProfileService(),
+            perms,
+            new StubClearBrowsingDataService());
+        return (vm, engines, sessions, windows, dialogs, perms);
     }
 
     [Fact]
     public async Task InitializeAsync_CreatesFirstTabWithHostObjectsDisabled()
     {
-        var (vm, engines, _, _, _) = CreateSut();
+        var (vm, engines, _, _, _, _) = CreateSut();
         await vm.InitializeAsync();
 
         Assert.Single(vm.Tabs);
@@ -245,7 +282,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task MultiTabLifecycle_ClosesActiveTabDisposesEngineAndReopensClosed()
     {
-        var (vm, engines, sessions, windows, _) = CreateSut();
+        var (vm, engines, sessions, windows, _, _) = CreateSut();
         await vm.InitializeAsync();
 
         for (var i = 0; i < 10; i++)
@@ -274,7 +311,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task ZoomCommands_ClampAndUpdateDisplay()
     {
-        var (vm, _, _, _, _) = CreateSut();
+        var (vm, _, _, _, _, _) = CreateSut();
         await vm.InitializeAsync();
 
         vm.ZoomInCommand.Execute(null);
@@ -286,7 +323,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task DangerousDownload_CancelsWhenUserDeclines()
     {
-        var (vm, engines, _, _, dialogs) = CreateSut();
+        var (vm, engines, _, _, dialogs, _) = CreateSut();
         await vm.InitializeAsync();
 
         dialogs.ConfirmDangerousResult = false;
@@ -298,7 +335,7 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public async Task SwitchProfileCommand_DisposesOldTabsAndInitializesNewProfileFolder()
     {
-        var (vm, engines, _, _, _) = CreateSut();
+        var (vm, engines, _, _, _, _) = CreateSut();
         await vm.InitializeAsync();
         Assert.Equal("default", vm.ActiveProfileId);
 
@@ -308,5 +345,29 @@ public sealed class MainWindowViewModelTests
         Assert.Equal("prof-2", vm.ActiveProfileId);
         Assert.True(engines[0].IsDisposed);
         Assert.Contains("prof-2", engines[1].InitializedOptions!.UserDataFolder, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task PrivateWindow_WritesZeroSessionRowsAndDeletesTempFolderOnClose()
+    {
+        var tempRoot = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LightbringerPrivUiTest", Guid.NewGuid().ToString("N"));
+        var (vm, engines, sessions, _, _, perms) = CreateSut(tempRoot);
+
+        await vm.InitializeAsync(isPrivate: true);
+        Assert.True(vm.IsPrivateMode);
+        Assert.True(engines[0].InitializedOptions!.IsPrivate);
+        Assert.NotNull(vm.PrivateTempFolder);
+        Assert.True(System.IO.Directory.Exists(vm.PrivateTempFolder));
+
+        var permArgs = engines[0].RaisePermissionRequested("https://camera.example/call", PermissionKind.Camera);
+        Assert.Equal(PermissionDecision.Allow, permArgs.Decision);
+        Assert.Equal(0, perms.SetCount);
+
+        await vm.SaveAndDisposeOnCloseAsync();
+        Assert.Equal(0, sessions.SaveCount);
+        Assert.True(engines[0].IsDisposed);
+        Assert.False(System.IO.Directory.Exists(vm.PrivateTempFolder));
+
+        if (System.IO.Directory.Exists(tempRoot)) System.IO.Directory.Delete(tempRoot, true);
     }
 }

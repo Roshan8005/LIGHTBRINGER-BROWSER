@@ -1,5 +1,19 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## Milestone M5 (`feature/m5-privacy`) — 2026-12-19
+- **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):**
+  - **Result:** `Build succeeded. 0 Warning(s), 0 Error(s)` (21.18s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **43 passed**, 0 failed (3.09s) — includes `M5PrivacyHelpersTests.OriginHelper_NormalizesSchemeHostAndNonDefaultPort`.
+  - `Lightbringer.Integration`: **14 passed**, 0 failed (9.94s) — includes `M5PrivacyAndPermissionsTests`:
+    - `PermissionService_UpsertsPerOriginAndSkipsPrivateMode`
+    - `ClearBrowsingDataService_ClearsOnlyTargetProfile`
+  - `Lightbringer.UITests`: **6 passed**, 0 failed (4.42s) — includes `PrivateWindow_WritesZeroSessionRowsAndDeletesTempFolderOnClose` (verifying 0 session/permission writes and temp folder deletion on close).
+  - **Total:** **63 passed**, 0 failed.
+- **WPF Launch Verification (`Lightbringer.Desktop.exe`):**
+  - **Result:** `Launched=True MainWindowTitle='Lightbringer Browser'`, closed cleanly without crash.
+
 ## Milestone M4 (`feature/m4-profiles`) — 2026-12-19
 - **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):**

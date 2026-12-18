@@ -91,6 +91,47 @@ public static class BrowserErrorPageBuilder
         """;
     }
 
+    public static string BuildPrivateStartPage()
+    {
+        return """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8" />
+          <title>Private Browsing</title>
+          <style>
+            body {
+              margin: 0;
+              font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+              background: linear-gradient(160deg, #1e1b4b 0%, #0f172a 100%);
+              color: #f8fafc;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              min-height: 100vh;
+            }
+            .card {
+              max-width: 560px;
+              padding: 32px 36px;
+              background: rgba(30, 27, 75, 0.75);
+              border: 1px solid #4338ca;
+              border-radius: 12px;
+            }
+            h1 { margin: 0 0 12px; font-size: 24px; color: #e0e7ff; }
+            p { margin: 0 0 10px; line-height: 1.55; color: #cbd5e1; font-size: 14px; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <h1>Private Browsing</h1>
+            <p>Lightbringer will not save your browsing history, open tabs, downloads, cookies, or site permissions after you close this window.</p>
+            <p><strong>Note:</strong> Private mode only protects local device privacy. Websites you visit, your employer, and your internet service provider (ISP) can still see your IP address and network activity.</p>
+          </div>
+        </body>
+        </html>
+        """;
+    }
+
     private static (string Title, string Summary, string Hint) DescribeError(string? errorCode)
     {
         return errorCode switch

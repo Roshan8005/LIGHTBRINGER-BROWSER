@@ -35,4 +35,5 @@ public interface IBrowserEngine : IAsyncDisposable
     Task ResumeAsync();
     Task<int> FindInPageAsync(string query, bool forward = true);
     Task PrintAsync();
+    Task ClearBrowsingDataAsync();
 }

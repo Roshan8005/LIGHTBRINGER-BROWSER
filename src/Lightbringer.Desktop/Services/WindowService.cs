@@ -21,6 +21,14 @@ public sealed class WindowService : IWindowService
         window.Show();
     }
 
+    public void OpenPrivateWindow(Uri? initialUri = null)
+    {
+        var window = _serviceProvider.GetRequiredService<MainWindow>();
+        window.InitialUri = initialUri;
+        window.IsPrivateWindow = true;
+        window.Show();
+    }
+
     public void OpenManageProfilesDialog(Func<Task> onClosedRefresh)
     {
         var vm = _serviceProvider.GetRequiredService<ManageProfilesViewModel>();

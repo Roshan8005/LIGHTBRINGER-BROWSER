@@ -216,6 +216,12 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         await _webView.CoreWebView2.PrintAsync(null);
     }
 
+    public async Task ClearBrowsingDataAsync()
+    {
+        EnsureInitialized();
+        await _webView.CoreWebView2.Profile.ClearBrowsingDataAsync();
+    }
+
     public ValueTask DisposeAsync()
     {
         if (_disposed)
