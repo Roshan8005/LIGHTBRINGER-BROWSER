@@ -1,5 +1,20 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## Milestone M7 (`feature/m7-admin`) — 2026-12-19
+- **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):**
+  - **Result:** `Build succeeded. 0 Warning(s), 0 Error(s)` (20.97s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **45 passed**, 0 failed (5.34s) — includes `M7AdminUnitTests` (`LightbringerDefaults` validation, `IAuditLogger` append-only contract check).
+  - `Lightbringer.Integration`: **22 passed**, 0 failed (13.50s) — includes `M7AdminServicesTests`:
+    - `FeatureRegistry_BlocksDisablingMandatorySecurityFlags` (4 security flags)
+    - `FeatureRegistry_ToggleAndRollback_RestoresPreviousStateAndLogsAudit`
+    - `EntitlementService_NeverGatesCoreOrPrivacy_AndChecksPaidTierFlags`
+  - `Lightbringer.UITests`: **8 passed**, 0 failed (6.80s).
+  - **Total:** **75 passed**, 0 failed.
+- **WPF Launch Verification (`Lightbringer.Desktop.exe`):**
+  - **Result:** `Launched=True`, exited cleanly without crash.
+
 ## Milestone M6 (`feature/m6-ui`) — 2026-12-19
 - **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):**

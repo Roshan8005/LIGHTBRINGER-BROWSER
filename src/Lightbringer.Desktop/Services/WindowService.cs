@@ -41,4 +41,16 @@ public sealed class WindowService : IWindowService
         dlg.ShowDialog();
         _ = onClosedRefresh();
     }
+
+    public void OpenControlCenterWindow()
+    {
+        var vm = _serviceProvider.GetRequiredService<ControlCenterViewModel>();
+        var window = new ControlCenterWindow(vm);
+        if (System.Windows.Application.Current?.MainWindow is { IsVisible: true } owner)
+        {
+            window.Owner = owner;
+        }
+
+        window.Show();
+    }
 }

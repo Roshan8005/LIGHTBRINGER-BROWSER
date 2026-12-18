@@ -535,7 +535,8 @@
                                  Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" VerticalContentAlignment="Center" />
 
                         <Button Content="Site Permissions..." Command="{Binding TogglePermissionsPanelCommand}" Padding="10,6" Margin="0,0,0,8" HorizontalAlignment="Left" />
-                        <Button Content="Clear Browsing Data..." Command="{Binding ClearBrowsingDataCommand}" Padding="10,6" HorizontalAlignment="Left" />
+                        <Button Content="Clear Browsing Data..." Command="{Binding ClearBrowsingDataCommand}" Padding="10,6" Margin="0,0,0,8" HorizontalAlignment="Left" />
+                        <Button Content="Open Control Center..." Command="{Binding OpenControlCenterCommand}" Padding="10,6" HorizontalAlignment="Left" />
                     </StackPanel>
                 </Grid>
             </Border>

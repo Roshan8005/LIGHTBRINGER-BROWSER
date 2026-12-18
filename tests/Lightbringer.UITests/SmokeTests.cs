@@ -140,6 +140,7 @@ public sealed class MainWindowViewModelTests
         public void OpenNewWindow(Uri? initialUri = null, string? profileId = null) => OpenedWindows++;
         public void OpenPrivateWindow(Uri? initialUri = null) => OpenedPrivateWindows++;
         public void OpenManageProfilesDialog(Func<Task> onClosedRefresh) { }
+        public void OpenControlCenterWindow() { }
     }
 
     private sealed class StubSearchEngineService : ISearchEngineService

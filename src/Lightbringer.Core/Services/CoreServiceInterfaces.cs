@@ -1,11 +1,21 @@
 namespace Lightbringer.Core.Services;
 
+public enum EditionTier
+{
+    Free = 0,
+    Plus = 1,
+    Pro = 2,
+    Enterprise = 3
+}
+
 /// <summary>
 /// Evaluates feature and edition entitlements.
 /// </summary>
 public interface IEntitlementService
 {
+    EditionTier CurrentEdition { get; }
     bool IsFeatureEnabled(string featureId);
+    bool IsEditionEligible(EditionTier requiredTier);
 }
 
 /// <summary>
