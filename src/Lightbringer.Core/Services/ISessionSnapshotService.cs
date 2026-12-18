@@ -6,7 +6,9 @@ public sealed record SessionTabSnapshot(
     string Title,
     int SortOrder,
     bool IsPinned,
-    bool IsActive);
+    bool IsActive,
+    string? TabGroupId = null,
+    string? WorkspaceId = null);
 
 /// <summary>
 /// Persists open browser tab sessions to SQLite for crash recovery and clean-exit restore.

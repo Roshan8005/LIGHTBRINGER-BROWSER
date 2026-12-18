@@ -90,7 +90,8 @@ public sealed class SessionSnapshotService : ISessionSnapshotService
             {
                 Id = tab.Id,
                 SessionId = sessionId,
-                WorkspaceId = workspaceId,
+                WorkspaceId = tab.WorkspaceId ?? workspaceId,
+                TabGroupId = tab.TabGroupId,
                 Url = tab.Url,
                 Title = tab.Title,
                 SortOrder = tab.SortOrder,

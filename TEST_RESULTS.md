@@ -1,5 +1,19 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## Milestone M6 (`feature/m6-ui`) — 2026-12-19
+- **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):**
+  - **Result:** `Build succeeded. 0 Warning(s), 0 Error(s)` (17.79s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **43 passed**, 0 failed (2.75s).
+  - `Lightbringer.Integration`: **16 passed**, 0 failed (9.50s) — includes `M6WorkspacesAndThemesTests`:
+    - `WorkspaceService_CrudTabGroupsAndProfileIsolation`
+    - `ThemePreferenceService_PersistsSettingsAndResolvesSystemTheme`
+  - `Lightbringer.UITests`: **8 passed**, 0 failed (3.72s) — includes `SplitScreen_ToggleOnAndOff_DoesNotDisposeSecondaryTab` and `WorkspaceAndThemeCommands_IsolateTabsAndApplyTheme`.
+  - **Total:** **67 passed**, 0 failed.
+- **WPF Launch Verification (`Lightbringer.Desktop.exe`):**
+  - **Result:** `Launched=True MainWindowTitle='Lightbringer Browser'`, closed cleanly without crash.
+
 ## Milestone M5 (`feature/m5-privacy`) — 2026-12-19
 - **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):**

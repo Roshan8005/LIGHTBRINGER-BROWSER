@@ -19,7 +19,8 @@ public enum SideDrawerKind
     History = 2,
     Downloads = 3,
     Profiles = 4,
-    Permissions = 5
+    Permissions = 5,
+    Settings = 6
 }
 
 /// <summary>
@@ -41,6 +42,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IProfileService _profileService;
     private readonly IPermissionService _permissionService;
     private readonly IClearBrowsingDataService _clearBrowsingDataService;
+    private readonly IWorkspaceService _workspaceService;
+    private readonly IThemePreferenceService _themePreferenceService;
+    private readonly IAppThemeApplier _themeApplier;
+    private readonly List<TabViewModel> _allTabs = new();
     private CancellationTokenSource? _snapshotDebounceCts;
     private bool _isInitialized;
     private bool _isClosing;
@@ -59,7 +64,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IDialogService dialogService,
         IProfileService profileService,
         IPermissionService permissionService,
-        IClearBrowsingDataService clearBrowsingDataService)
+        IClearBrowsingDataService clearBrowsingDataService,
+        IWorkspaceService workspaceService,
+        IThemePreferenceService themePreferenceService,
+        IAppThemeApplier themeApplier)
     {
         _tabManager = tabManager;
         _engineFactory = engineFactory;
@@ -75,6 +83,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _profileService = profileService;
         _permissionService = permissionService;
         _clearBrowsingDataService = clearBrowsingDataService;
+        _workspaceService = workspaceService;
+        _themePreferenceService = themePreferenceService;
+        _themeApplier = themeApplier;
 
         foreach (var preset in _searchEngineService.GetBuiltInPresets())
         {
@@ -91,6 +102,42 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<DownloadItemViewModel> Downloads { get; } = new();
     public ObservableCollection<ProfileEntity> Profiles { get; } = new();
     public ObservableCollection<PermissionEntity> Permissions { get; } = new();
+    public ObservableCollection<WorkspaceEntity> Workspaces { get; } = new();
+    public ObservableCollection<TabGroupEntity> TabGroups { get; } = new();
+
+    public IReadOnlyList<ThemeMode> ThemeModes { get; } = [ThemeMode.System, ThemeMode.Light, ThemeMode.Dark];
+    public IReadOnlyList<TabLayoutMode> TabLayouts { get; } = [TabLayoutMode.Horizontal, TabLayoutMode.Vertical];
+
+    [ObservableProperty]
+    private WorkspaceEntity? _activeWorkspace;
+
+    [ObservableProperty]
+    private string _newWorkspaceName = string.Empty;
+
+    [ObservableProperty]
+    private string _newTabGroupTitle = string.Empty;
+
+    [ObservableProperty]
+    private ThemeMode _selectedThemeMode = ThemeMode.System;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHorizontalTabs))]
+    [NotifyPropertyChangedFor(nameof(IsVerticalTabs))]
+    private TabLayoutMode _selectedTabLayout = TabLayoutMode.Horizontal;
+
+    [ObservableProperty]
+    private string _homepageUrl = "about:blank";
+
+    [ObservableProperty]
+    private bool _isSplitScreen;
+
+    [ObservableProperty]
+    private TabViewModel? _splitSecondaryTab;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPrimaryPaneFocused))]
+    [NotifyPropertyChangedFor(nameof(IsSecondaryPaneFocused))]
+    private int _focusedSplitPane;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HeaderBackground))]
@@ -146,6 +193,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsDownloadsDrawerVisible))]
     [NotifyPropertyChangedFor(nameof(IsProfilesDrawerVisible))]
     [NotifyPropertyChangedFor(nameof(IsPermissionsDrawerVisible))]
+    [NotifyPropertyChangedFor(nameof(IsSettingsDrawerVisible))]
     private SideDrawerKind _activeDrawer = SideDrawerKind.None;
 
     [ObservableProperty]
@@ -175,9 +223,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool IsDownloadsDrawerVisible => ActiveDrawer == SideDrawerKind.Downloads;
     public bool IsProfilesDrawerVisible => ActiveDrawer == SideDrawerKind.Profiles;
     public bool IsPermissionsDrawerVisible => ActiveDrawer == SideDrawerKind.Permissions;
+    public bool IsSettingsDrawerVisible => ActiveDrawer == SideDrawerKind.Settings;
+    public bool IsHorizontalTabs => SelectedTabLayout == TabLayoutMode.Horizontal;
+    public bool IsVerticalTabs => SelectedTabLayout == TabLayoutMode.Vertical;
+    public bool IsPrimaryPaneFocused => FocusedSplitPane == 0;
+    public bool IsSecondaryPaneFocused => FocusedSplitPane == 1;
 
     public string ActiveProfileId => ActiveProfile?.Id ?? "default";
-    private string ActiveWorkspaceId => ActiveProfileId == "default" ? "default-ws" : $"ws-{ActiveProfileId}";
+    private string ActiveWorkspaceId => ActiveWorkspace?.Id ?? (ActiveProfileId == "default" ? "default-ws" : $"ws-{ActiveProfileId}");
     public string ActiveProfileName => ActiveProfile?.Name ?? "Default";
     public string ActiveProfileAccent => ActiveProfile?.AccentColor ?? "#0f2b4c";
     public string ActiveProfileInitial => string.IsNullOrWhiteSpace(ActiveProfileName) ? "D" : ActiveProfileName[..1].ToUpperInvariant();
@@ -193,6 +246,31 @@ public sealed partial class MainWindowViewModel : ObservableObject
     partial void OnBookmarkSearchQueryChanged(string value) => _ = RefreshBookmarksAsync();
     partial void OnHistorySearchQueryChanged(string value) => _ = RefreshHistoryAsync();
 
+    partial void OnSelectedThemeModeChanged(ThemeMode value)
+    {
+        _themeApplier.ApplyTheme(value);
+        if (_isInitialized && !IsPrivateMode)
+        {
+            _ = _themePreferenceService.SetThemeModeAsync(ActiveProfileId, value);
+        }
+    }
+
+    partial void OnSelectedTabLayoutChanged(TabLayoutMode value)
+    {
+        if (_isInitialized && !IsPrivateMode)
+        {
+            _ = _themePreferenceService.SetTabLayoutAsync(ActiveProfileId, value);
+        }
+    }
+
+    partial void OnHomepageUrlChanged(string value)
+    {
+        if (_isInitialized && !IsPrivateMode)
+        {
+            _ = _themePreferenceService.SetHomepageAsync(ActiveProfileId, value);
+        }
+    }
+
     public async Task InitializeAsync(Uri? initialUri = null, string? profileId = null, bool isPrivate = false, CancellationToken ct = default)
     {
         if (_isInitialized)
@@ -205,6 +283,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         if (isPrivate)
         {
+            _themeApplier.ApplyTheme(ThemeMode.Dark);
             PrivateTempFolder = _paths.CreatePrivateTempFolder();
             await CreateAndActivateTabAsync(initialUri, ct);
             return;
@@ -218,10 +297,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             : null) ?? defaultProfile;
 
         _profileService.EnsureProfileFolderHealthy(ActiveProfile);
-
-        var activePreset = await _searchEngineService.GetActiveSearchEngineAsync(ActiveProfileId, ct);
-        SelectedSearchEngine = SearchEnginePresets.FirstOrDefault(p => p.Id == activePreset.Id) ?? activePreset;
-
+        await LoadProfilePreferencesAndWorkspacesAsync(ct);
         await LoadExistingDownloadsAsync(ct);
         await CreateAndActivateTabAsync(initialUri, ct);
     }
@@ -245,19 +321,34 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         UnhookTab(target);
+        _allTabs.Remove(target);
         Tabs.Remove(target);
+        if (SplitSecondaryTab == target)
+        {
+            SplitSecondaryTab = null;
+            IsSplitScreen = false;
+            FocusedSplitPane = 0;
+        }
+
         await target.DisposeAsync();
 
-        if (result.NextActiveTab is null)
+        if (Tabs.Count == 0)
         {
             await CreateAndActivateTabAsync(initialUri: null);
             return;
         }
 
-        var nextVm = Tabs.FirstOrDefault(t => t.Id == result.NextActiveTab.Id);
-        if (nextVm is not null)
+        if (result.NextActiveTab is not null && result.NextActiveTab.WorkspaceId == ActiveWorkspaceId)
         {
-            await ActivateTabAsync(nextVm);
+            var nextVm = Tabs.FirstOrDefault(t => t.Id == result.NextActiveTab.Id) ?? Tabs.FirstOrDefault();
+            if (nextVm is not null)
+            {
+                await ActivateTabAsync(nextVm);
+            }
+        }
+        else if (Tabs.FirstOrDefault() is { } fallback)
+        {
+            await ActivateTabAsync(fallback);
         }
 
         ScheduleSessionSave();
@@ -411,6 +502,106 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void ToggleSettingsPanel()
+    {
+        ActiveDrawer = ActiveDrawer == SideDrawerKind.Settings ? SideDrawerKind.None : SideDrawerKind.Settings;
+    }
+
+    [RelayCommand]
+    private void ToggleTabLayout()
+    {
+        SelectedTabLayout = SelectedTabLayout == TabLayoutMode.Horizontal
+            ? TabLayoutMode.Vertical
+            : TabLayoutMode.Horizontal;
+    }
+
+    [RelayCommand]
+    private async Task ToggleSplitScreenAsync()
+    {
+        if (IsSplitScreen)
+        {
+            IsSplitScreen = false;
+            SplitSecondaryTab = null;
+            FocusedSplitPane = 0;
+            return;
+        }
+
+        var candidate = Tabs.FirstOrDefault(t => t != ActiveTab);
+        if (candidate is null)
+        {
+            var model = _tabManager.CreateTab(null, activate: false);
+            model.WorkspaceId = ActiveWorkspaceId;
+            candidate = CreateTabViewModel(model);
+            SyncTabsOrder();
+            await candidate.EnsureInitializedAsync();
+        }
+
+        SplitSecondaryTab = candidate;
+        IsSplitScreen = true;
+        FocusedSplitPane = 0;
+    }
+
+    [RelayCommand]
+    private void FocusSplitPane(int paneIndex)
+    {
+        FocusedSplitPane = paneIndex == 1 && IsSplitScreen ? 1 : 0;
+    }
+
+    [RelayCommand]
+    private async Task CreateWorkspaceAsync()
+    {
+        if (IsPrivateMode || string.IsNullOrWhiteSpace(NewWorkspaceName)) return;
+        var ws = await _workspaceService.CreateWorkspaceAsync(ActiveProfileId, NewWorkspaceName);
+        NewWorkspaceName = string.Empty;
+        await RefreshWorkspacesAsync();
+        await SwitchWorkspaceAsync(Workspaces.FirstOrDefault(w => w.Id == ws.Id) ?? ws);
+    }
+
+    [RelayCommand]
+    private async Task SwitchWorkspaceAsync(WorkspaceEntity? workspace)
+    {
+        if (workspace is null || workspace.Id == ActiveWorkspace?.Id) return;
+
+        IsSplitScreen = false;
+        SplitSecondaryTab = null;
+        FocusedSplitPane = 0;
+        ActiveWorkspace = workspace;
+        await RefreshTabGroupsAsync();
+        SyncTabsOrder();
+
+        var firstInWorkspace = Tabs.FirstOrDefault();
+        if (firstInWorkspace is null)
+        {
+            await CreateAndActivateTabAsync(initialUri: null);
+        }
+        else
+        {
+            await ActivateTabAsync(firstInWorkspace);
+        }
+    }
+
+    [RelayCommand]
+    private async Task CreateTabGroupAsync()
+    {
+        if (IsPrivateMode || string.IsNullOrWhiteSpace(NewTabGroupTitle)) return;
+        var group = await _workspaceService.CreateTabGroupAsync(ActiveWorkspaceId, NewTabGroupTitle);
+        NewTabGroupTitle = string.Empty;
+        await RefreshTabGroupsAsync();
+        if (ActiveTab is not null)
+        {
+            AssignTabToGroup(ActiveTab, group);
+        }
+    }
+
+    public void AssignTabToGroup(TabViewModel tab, TabGroupEntity? group)
+    {
+        tab.Model.TabGroupId = group?.Id;
+        tab.TabGroupId = group?.Id;
+        tab.TabGroupColorHex = group?.ColorHex ?? "Transparent";
+        ScheduleSessionSave();
+    }
+
+    [RelayCommand]
     private async Task ClearBrowsingDataAsync()
     {
         if (IsPrivateMode) return;
@@ -456,23 +647,28 @@ public sealed partial class MainWindowViewModel : ObservableObject
             windowBounds: null,
             isCleanExit: true);
 
-        foreach (var tab in Tabs.ToList())
+        foreach (var tab in _allTabs.ToList())
         {
             _tabManager.CloseTab(tab.Id);
             UnhookTab(tab);
             await tab.DisposeAsync();
         }
 
+        _allTabs.Clear();
         Tabs.Clear();
         Bookmarks.Clear();
         HistoryEntries.Clear();
         Downloads.Clear();
+        Permissions.Clear();
+        Workspaces.Clear();
+        TabGroups.Clear();
+        IsSplitScreen = false;
+        SplitSecondaryTab = null;
 
         ActiveProfile = targetProfile;
         _profileService.EnsureProfileFolderHealthy(targetProfile);
 
-        var activePreset = await _searchEngineService.GetActiveSearchEngineAsync(ActiveProfileId);
-        SelectedSearchEngine = SearchEnginePresets.FirstOrDefault(p => p.Id == activePreset.Id) ?? activePreset;
+        await LoadProfilePreferencesAndWorkspacesAsync(CancellationToken.None);
         await LoadExistingDownloadsAsync(CancellationToken.None);
         ActiveDrawer = SideDrawerKind.None;
 
@@ -753,12 +949,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 isCleanExit: true);
         }
 
-        foreach (var tab in Tabs.ToList())
+        foreach (var tab in _allTabs.ToList())
         {
             UnhookTab(tab);
             await tab.DisposeAsync();
         }
 
+        _allTabs.Clear();
         Tabs.Clear();
 
         if (IsPrivateMode && !string.IsNullOrWhiteSpace(PrivateTempFolder) && Directory.Exists(PrivateTempFolder))
@@ -777,6 +974,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private async Task<TabViewModel> CreateAndActivateTabAsync(Uri? initialUri, CancellationToken ct = default)
     {
         var model = _tabManager.CreateTab(initialUri, activate: true);
+        model.WorkspaceId = ActiveWorkspaceId;
         var vm = CreateTabViewModel(model);
         SyncTabsOrder();
         await ActivateTabAsync(vm, ct);
@@ -793,7 +991,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         vm.PermissionRequested += OnTabPermissionRequested;
         vm.PageLoaded += OnTabPageLoaded;
         vm.TabStateChanged += OnTabStateChanged;
-        Tabs.Add(vm);
+        _allTabs.Add(vm);
+        if (vm.WorkspaceId == ActiveWorkspaceId)
+        {
+            Tabs.Add(vm);
+        }
         return vm;
     }
 
@@ -829,22 +1031,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void SyncTabsOrder()
     {
-        for (var targetIdx = 0; targetIdx < _tabManager.Tabs.Count; targetIdx++)
+        Tabs.Clear();
+        foreach (var model in _tabManager.Tabs)
         {
-            var id = _tabManager.Tabs[targetIdx].Id;
-            var currentIdx = -1;
-            for (var i = 0; i < Tabs.Count; i++)
+            var vm = _allTabs.FirstOrDefault(t => t.Id == model.Id);
+            if (vm is not null && vm.WorkspaceId == ActiveWorkspaceId)
             {
-                if (Tabs[i].Id == id)
-                {
-                    currentIdx = i;
-                    break;
-                }
-            }
-
-            if (currentIdx >= 0 && currentIdx != targetIdx)
-            {
-                Tabs.Move(currentIdx, targetIdx);
+                Tabs.Add(vm);
             }
         }
     }
@@ -1029,6 +1222,42 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private async Task LoadProfilePreferencesAndWorkspacesAsync(CancellationToken ct)
+    {
+        var defaultWs = await _workspaceService.EnsureDefaultWorkspaceAsync(ActiveProfileId, ct);
+        await RefreshWorkspacesAsync(ct);
+        ActiveWorkspace = Workspaces.FirstOrDefault(w => w.Id == defaultWs.Id) ?? defaultWs;
+        await RefreshTabGroupsAsync(ct);
+
+        SelectedThemeMode = await _themePreferenceService.GetThemeModeAsync(ActiveProfileId, ct);
+        _themeApplier.ApplyTheme(SelectedThemeMode);
+        SelectedTabLayout = await _themePreferenceService.GetTabLayoutAsync(ActiveProfileId, ct);
+        HomepageUrl = await _themePreferenceService.GetHomepageAsync(ActiveProfileId, ct);
+
+        var activePreset = await _searchEngineService.GetActiveSearchEngineAsync(ActiveProfileId, ct);
+        SelectedSearchEngine = SearchEnginePresets.FirstOrDefault(p => p.Id == activePreset.Id) ?? activePreset;
+    }
+
+    private async Task RefreshWorkspacesAsync(CancellationToken ct = default)
+    {
+        var list = await _workspaceService.GetWorkspacesAsync(ActiveProfileId, includeArchived: false, ct);
+        Workspaces.Clear();
+        foreach (var w in list)
+        {
+            Workspaces.Add(w);
+        }
+    }
+
+    private async Task RefreshTabGroupsAsync(CancellationToken ct = default)
+    {
+        var list = await _workspaceService.GetTabGroupsAsync(ActiveWorkspaceId, ct);
+        TabGroups.Clear();
+        foreach (var g in list)
+        {
+            TabGroups.Add(g);
+        }
+    }
+
     private void ScheduleSessionSave()
     {
         if (_isClosing || IsPrivateMode) return;
@@ -1060,12 +1289,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private IReadOnlyList<SessionTabSnapshot> BuildSnapshots()
     {
-        var list = new List<SessionTabSnapshot>(Tabs.Count);
-        for (var i = 0; i < Tabs.Count; i++)
+        var list = new List<SessionTabSnapshot>(_allTabs.Count);
+        for (var i = 0; i < _allTabs.Count; i++)
         {
-            var tab = Tabs[i];
+            var tab = _allTabs[i];
             var url = tab.Model.Uri?.AbsoluteUri ?? "about:blank";
-            list.Add(new SessionTabSnapshot(tab.Id, url, tab.Title, i, tab.IsPinned, tab.IsActive));
+            list.Add(new SessionTabSnapshot(tab.Id, url, tab.Title, i, tab.IsPinned, tab.IsActive, tab.TabGroupId, tab.WorkspaceId));
         }
 
         return list;
