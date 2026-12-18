@@ -9,6 +9,8 @@ public sealed record BrowserEngineOptions
     public bool IsPrivate { get; init; }
     public string? ProxyUrl { get; init; }
     public string? UserAgent { get; init; }
+    public string? VirtualHostName { get; init; }
+    public string? VirtualHostFolderPath { get; init; }
 
     /// <summary>
     /// Must remain false for all internet origins per SECURITY.md.

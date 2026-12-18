@@ -67,11 +67,11 @@ public sealed class ThemePreferenceService : IThemePreferenceService
     public async Task<string> GetHomepageAsync(string profileId, CancellationToken ct = default)
     {
         var raw = await GetSettingAsync(profileId, HomepageKey, ct).ConfigureAwait(false);
-        return string.IsNullOrWhiteSpace(raw) ? "about:blank" : raw;
+        return string.IsNullOrWhiteSpace(raw) ? "https://lightbringer.local/index.html" : raw;
     }
 
     public Task SetHomepageAsync(string profileId, string homepageUrl, CancellationToken ct = default) =>
-        SetSettingAsync(profileId, HomepageKey, string.IsNullOrWhiteSpace(homepageUrl) ? "about:blank" : homepageUrl.Trim(), ct);
+        SetSettingAsync(profileId, HomepageKey, string.IsNullOrWhiteSpace(homepageUrl) ? "https://lightbringer.local/index.html" : homepageUrl.Trim(), ct);
 
     private async Task<string?> GetSettingAsync(string profileId, string key, CancellationToken ct)
     {

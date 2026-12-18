@@ -1,3 +1,4 @@
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lightbringer.Application.Services;
 using Lightbringer.Application.Tabs;
@@ -148,11 +149,14 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        var homepageFolder = Path.Combine(AppContext.BaseDirectory, "Assets", "Homepage");
         var options = new BrowserEngineOptions
         {
             UserDataFolder = _customUserDataFolder ?? _paths.GetProfileUserDataFolder(_profileId),
             IsPrivate = _isPrivate,
-            AreHostObjectsAllowed = false
+            AreHostObjectsAllowed = false,
+            VirtualHostName = BrowserHomepageConstants.LocalHomepageHost,
+            VirtualHostFolderPath = Directory.Exists(homepageFolder) ? homepageFolder : null
         };
 
         await Engine.InitializeAsync(options, ct);
@@ -212,15 +216,37 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
             return;
         }
 
+        if (_isPrivate)
+        {
+            _isInternalHtmlLoad = true;
+            Model.Uri = null;
+            AddressText = string.Empty;
+            Title = "Private Tab";
+            StatusText = "Ready";
+            await Engine.NavigateToHtmlAsync(BrowserErrorPageBuilder.BuildPrivateStartPage(), ct);
+            TabStateChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        var homepageFolder = Path.Combine(AppContext.BaseDirectory, "Assets", "Homepage");
+        if (File.Exists(Path.Combine(homepageFolder, "index.html")))
+        {
+            _isInternalHtmlLoad = false;
+            Model.Uri = BrowserHomepageConstants.DefaultHomepageUri;
+            AddressText = string.Empty;
+            Title = "New Tab";
+            StatusText = "Ready";
+            await Engine.NavigateAsync(BrowserHomepageConstants.DefaultHomepageUri, ct);
+            TabStateChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         _isInternalHtmlLoad = true;
         Model.Uri = null;
         AddressText = string.Empty;
-        Title = _isPrivate ? "Private Tab" : "New Tab";
+        Title = "New Tab";
         StatusText = "Ready";
-        var html = _isPrivate
-            ? BrowserErrorPageBuilder.BuildPrivateStartPage()
-            : BrowserErrorPageBuilder.BuildStartPage();
-        await Engine.NavigateToHtmlAsync(html, ct);
+        await Engine.NavigateToHtmlAsync(BrowserErrorPageBuilder.BuildStartPage(), ct);
         TabStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -364,7 +390,9 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         if (!_isInternalHtmlLoad && sourceUri is not null && !sourceUri.AbsoluteUri.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
         {
             Model.Uri = sourceUri;
-            AddressText = sourceUri.AbsoluteUri;
+            AddressText = BrowserHomepageConstants.IsInternalHomepageUri(sourceUri)
+                ? string.Empty
+                : sourceUri.AbsoluteUri;
         }
 
         CanGoBack = Engine.CanGoBack;

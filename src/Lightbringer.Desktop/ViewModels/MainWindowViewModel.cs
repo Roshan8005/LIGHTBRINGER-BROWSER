@@ -131,7 +131,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private TabLayoutMode _selectedTabLayout = TabLayoutMode.Horizontal;
 
     [ObservableProperty]
-    private string _homepageUrl = "about:blank";
+    private string _homepageUrl = BrowserHomepageConstants.DefaultHomepageUrl;
 
     [ObservableProperty]
     private bool _isSplitScreen;
@@ -813,7 +813,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         if (ActiveTab is not null)
         {
-            await ActiveTab.LoadStartPageAsync();
+            if (!IsPrivateMode &&
+                !string.IsNullOrWhiteSpace(HomepageUrl) &&
+                !HomepageUrl.Equals("about:blank", StringComparison.OrdinalIgnoreCase) &&
+                !HomepageUrl.Equals(BrowserHomepageConstants.DefaultHomepageUrl, StringComparison.OrdinalIgnoreCase) &&
+                Uri.TryCreate(HomepageUrl, UriKind.Absolute, out var customHome) &&
+                _uriValidator.IsAllowedNavigationUri(customHome))
+            {
+                await ActiveTab.NavigateToUriAsync(customHome);
+            }
+            else
+            {
+                await ActiveTab.LoadStartPageAsync();
+            }
+
             await RefreshCurrentBookmarkStateAsync();
             ScheduleSessionSave();
         }
@@ -1177,7 +1190,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         if (sender is TabViewModel tab)
         {
-            await _historyService.RecordVisitAsync(ActiveProfileId, uri, tab.Title, isPrivate: IsPrivateMode);
+            if (!BrowserHomepageConstants.IsInternalHomepageUri(uri))
+            {
+                await _historyService.RecordVisitAsync(ActiveProfileId, uri, tab.Title, isPrivate: IsPrivateMode);
+            }
+
             if (tab == ActiveTab)
             {
                 await RefreshCurrentBookmarkStateAsync();
