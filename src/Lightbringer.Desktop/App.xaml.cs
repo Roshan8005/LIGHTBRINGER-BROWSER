@@ -85,6 +85,7 @@ public partial class App : System.Windows.Application
         });
 
         services.AddSingleton<ISessionSnapshotService, SessionSnapshotService>();
+        services.AddSingleton<IProfileService, ProfileService>();
         services.AddSingleton<ISearchEngineService, SearchEngineService>();
         services.AddSingleton<IBookmarkService, BookmarkService>();
         services.AddSingleton<IHistoryService, HistoryService>();
@@ -97,6 +98,7 @@ public partial class App : System.Windows.Application
         services.AddTransient<ITabManager, TabManager>();
         services.AddTransient<IBrowserEngine, WebView2BrowserEngine>();
         services.AddSingleton<Func<IBrowserEngine>>(sp => () => sp.GetRequiredService<IBrowserEngine>());
+        services.AddTransient<ManageProfilesViewModel>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
     }

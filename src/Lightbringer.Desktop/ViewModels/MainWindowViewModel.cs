@@ -17,7 +17,8 @@ public enum SideDrawerKind
     None = 0,
     Bookmarks = 1,
     History = 2,
-    Downloads = 3
+    Downloads = 3,
+    Profiles = 4
 }
 
 /// <summary>
@@ -25,7 +26,6 @@ public enum SideDrawerKind
 /// </summary>
 public sealed partial class MainWindowViewModel : ObservableObject
 {
-    private const string DefaultProfileId = "default";
     private readonly ITabManager _tabManager;
     private readonly Func<IBrowserEngine> _engineFactory;
     private readonly ISecureUriValidator _uriValidator;
@@ -37,6 +37,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private readonly IHistoryService _historyService;
     private readonly IDownloadManager _downloadManager;
     private readonly IDialogService _dialogService;
+    private readonly IProfileService _profileService;
     private CancellationTokenSource? _snapshotDebounceCts;
     private bool _isInitialized;
     private bool _isClosing;
@@ -52,7 +53,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IBookmarkService bookmarkService,
         IHistoryService historyService,
         IDownloadManager downloadManager,
-        IDialogService dialogService)
+        IDialogService dialogService,
+        IProfileService profileService)
     {
         _tabManager = tabManager;
         _engineFactory = engineFactory;
@@ -65,6 +67,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _historyService = historyService;
         _downloadManager = downloadManager;
         _dialogService = dialogService;
+        _profileService = profileService;
 
         foreach (var preset in _searchEngineService.GetBuiltInPresets())
         {
@@ -79,6 +82,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<BookmarkEntity> Bookmarks { get; } = new();
     public ObservableCollection<HistoryEntryEntity> HistoryEntries { get; } = new();
     public ObservableCollection<DownloadItemViewModel> Downloads { get; } = new();
+    public ObservableCollection<ProfileEntity> Profiles { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveProfileName))]
+    [NotifyPropertyChangedFor(nameof(ActiveProfileAccent))]
+    [NotifyPropertyChangedFor(nameof(ActiveProfileInitial))]
+    private ProfileEntity? _activeProfile;
 
     [ObservableProperty]
     private TabViewModel? _activeTab;
@@ -117,6 +127,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsBookmarksDrawerVisible))]
     [NotifyPropertyChangedFor(nameof(IsHistoryDrawerVisible))]
     [NotifyPropertyChangedFor(nameof(IsDownloadsDrawerVisible))]
+    [NotifyPropertyChangedFor(nameof(IsProfilesDrawerVisible))]
     private SideDrawerKind _activeDrawer = SideDrawerKind.None;
 
     [ObservableProperty]
@@ -144,19 +155,26 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public bool IsBookmarksDrawerVisible => ActiveDrawer == SideDrawerKind.Bookmarks;
     public bool IsHistoryDrawerVisible => ActiveDrawer == SideDrawerKind.History;
     public bool IsDownloadsDrawerVisible => ActiveDrawer == SideDrawerKind.Downloads;
+    public bool IsProfilesDrawerVisible => ActiveDrawer == SideDrawerKind.Profiles;
+
+    public string ActiveProfileId => ActiveProfile?.Id ?? "default";
+    private string ActiveWorkspaceId => ActiveProfileId == "default" ? "default-ws" : $"ws-{ActiveProfileId}";
+    public string ActiveProfileName => ActiveProfile?.Name ?? "Default";
+    public string ActiveProfileAccent => ActiveProfile?.AccentColor ?? "#0f2b4c";
+    public string ActiveProfileInitial => string.IsNullOrWhiteSpace(ActiveProfileName) ? "D" : ActiveProfileName[..1].ToUpperInvariant();
 
     partial void OnSelectedSearchEngineChanged(SearchEnginePreset? value)
     {
         if (value is not null && _isInitialized)
         {
-            _ = _searchEngineService.SetActiveSearchEngineAsync(DefaultProfileId, value.Id);
+            _ = _searchEngineService.SetActiveSearchEngineAsync(ActiveProfileId, value.Id);
         }
     }
 
     partial void OnBookmarkSearchQueryChanged(string value) => _ = RefreshBookmarksAsync();
     partial void OnHistorySearchQueryChanged(string value) => _ = RefreshHistoryAsync();
 
-    public async Task InitializeAsync(Uri? initialUri = null, CancellationToken ct = default)
+    public async Task InitializeAsync(Uri? initialUri = null, string? profileId = null, CancellationToken ct = default)
     {
         if (_isInitialized)
         {
@@ -164,7 +182,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         _isInitialized = true;
-        var activePreset = await _searchEngineService.GetActiveSearchEngineAsync(DefaultProfileId, ct);
+        var defaultProfile = await _profileService.EnsureDefaultProfileAsync(ct);
+        await RefreshProfilesListAsync(ct);
+
+        ActiveProfile = (!string.IsNullOrWhiteSpace(profileId)
+            ? Profiles.FirstOrDefault(p => p.Id == profileId)
+            : null) ?? defaultProfile;
+
+        _profileService.EnsureProfileFolderHealthy(ActiveProfile);
+
+        var activePreset = await _searchEngineService.GetActiveSearchEngineAsync(ActiveProfileId, ct);
         SelectedSearchEngine = SearchEnginePresets.FirstOrDefault(p => p.Id == activePreset.Id) ?? activePreset;
 
         await LoadExistingDownloadsAsync(ct);
@@ -323,7 +350,78 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void NewWindow() => _windowService.OpenNewWindow();
+    private void NewWindow() => _windowService.OpenNewWindow(profileId: ActiveProfileId);
+
+    [RelayCommand]
+    private async Task ToggleProfilesPanelAsync()
+    {
+        ActiveDrawer = ActiveDrawer == SideDrawerKind.Profiles ? SideDrawerKind.None : SideDrawerKind.Profiles;
+        if (IsProfilesDrawerVisible)
+        {
+            await RefreshProfilesListAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task SwitchProfileAsync(ProfileEntity? targetProfile)
+    {
+        if (targetProfile is null || targetProfile.Id == ActiveProfileId)
+        {
+            ActiveDrawer = SideDrawerKind.None;
+            return;
+        }
+
+        _snapshotDebounceCts?.Cancel();
+        await _sessionSnapshotService.SaveSnapshotAsync(
+            ActiveProfileId,
+            ActiveWorkspaceId,
+            BuildSnapshots(),
+            windowBounds: null,
+            isCleanExit: true);
+
+        foreach (var tab in Tabs.ToList())
+        {
+            _tabManager.CloseTab(tab.Id);
+            UnhookTab(tab);
+            await tab.DisposeAsync();
+        }
+
+        Tabs.Clear();
+        Bookmarks.Clear();
+        HistoryEntries.Clear();
+        Downloads.Clear();
+
+        ActiveProfile = targetProfile;
+        _profileService.EnsureProfileFolderHealthy(targetProfile);
+
+        var activePreset = await _searchEngineService.GetActiveSearchEngineAsync(ActiveProfileId);
+        SelectedSearchEngine = SearchEnginePresets.FirstOrDefault(p => p.Id == activePreset.Id) ?? activePreset;
+        await LoadExistingDownloadsAsync(CancellationToken.None);
+        ActiveDrawer = SideDrawerKind.None;
+
+        await CreateAndActivateTabAsync(initialUri: null);
+    }
+
+    [RelayCommand]
+    private void OpenManageProfiles()
+    {
+        _windowService.OpenManageProfilesDialog(async () =>
+        {
+            await RefreshProfilesListAsync();
+            if (Profiles.All(p => p.Id != ActiveProfileId))
+            {
+                var fallback = Profiles.FirstOrDefault();
+                if (fallback is not null)
+                {
+                    await SwitchProfileAsync(fallback);
+                }
+            }
+            else
+            {
+                ActiveProfile = Profiles.First(p => p.Id == ActiveProfileId);
+            }
+        });
+    }
 
     [RelayCommand]
     private async Task NavigateAsync()
@@ -376,13 +474,13 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         if (IsCurrentPageBookmarked)
         {
-            await _bookmarkService.RemoveByUrlAsync(DefaultProfileId, uri.AbsoluteUri);
+            await _bookmarkService.RemoveByUrlAsync(ActiveProfileId, uri.AbsoluteUri);
             IsCurrentPageBookmarked = false;
             StatusText = "Bookmark removed";
         }
         else
         {
-            await _bookmarkService.AddBookmarkAsync(DefaultProfileId, ActiveTab!.Title, uri.AbsoluteUri);
+            await _bookmarkService.AddBookmarkAsync(ActiveProfileId, ActiveTab!.Title, uri.AbsoluteUri);
             IsCurrentPageBookmarked = true;
             StatusText = "Bookmarked";
         }
@@ -432,7 +530,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var path = _dialogService.ShowSaveHtmlDialog("lightbringer-bookmarks.html");
         if (string.IsNullOrWhiteSpace(path)) return;
 
-        var html = await _bookmarkService.ExportNetscapeHtmlAsync(DefaultProfileId);
+        var html = await _bookmarkService.ExportNetscapeHtmlAsync(ActiveProfileId);
         await File.WriteAllTextAsync(path, html);
         StatusText = "Bookmarks exported";
     }
@@ -444,7 +542,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
 
         var html = await File.ReadAllTextAsync(path);
-        var count = await _bookmarkService.ImportNetscapeHtmlAsync(DefaultProfileId, html);
+        var count = await _bookmarkService.ImportNetscapeHtmlAsync(ActiveProfileId, html);
         await RefreshBookmarksAsync();
         StatusText = $"Imported {count} bookmarks";
     }
@@ -484,7 +582,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private async Task ClearHistoryAsync()
     {
-        await _historyService.ClearAllAsync(DefaultProfileId);
+        await _historyService.ClearAllAsync(ActiveProfileId);
         await RefreshHistoryAsync();
         StatusText = "History cleared";
     }
@@ -569,8 +667,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         var snapshots = BuildSnapshots();
         await _sessionSnapshotService.SaveSnapshotAsync(
-            DefaultProfileId,
-            "default-ws",
+            ActiveProfileId,
+            ActiveWorkspaceId,
             snapshots,
             windowBounds,
             isCleanExit: true);
@@ -597,7 +695,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private TabViewModel CreateTabViewModel(BrowserTabModel model)
     {
         var engine = _engineFactory();
-        var vm = new TabViewModel(model, engine, _uriValidator, _paths);
+        var vm = new TabViewModel(model, engine, _uriValidator, _paths, ActiveProfileId);
         vm.OpenNewTabRequested += OnTabOpenNewTabRequested;
         vm.DownloadRequested += OnTabDownloadRequested;
         vm.PageLoaded += OnTabPageLoaded;
@@ -706,7 +804,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         if (sender is TabViewModel tab)
         {
-            await _historyService.RecordVisitAsync(DefaultProfileId, uri, tab.Title, isPrivate: false);
+            await _historyService.RecordVisitAsync(ActiveProfileId, uri, tab.Title, isPrivate: false);
             if (tab == ActiveTab)
             {
                 await RefreshCurrentBookmarkStateAsync();
@@ -740,7 +838,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         e.TargetPath = targetPath;
 
         var entity = await _downloadManager.RegisterDownloadAsync(
-            DefaultProfileId,
+            ActiveProfileId,
             e.Uri,
             targetPath,
             e.TotalBytes,
@@ -757,12 +855,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         var url = ActiveTab?.Model.Uri?.AbsoluteUri;
         IsCurrentPageBookmarked = !string.IsNullOrWhiteSpace(url) &&
-                                  await _bookmarkService.IsBookmarkedAsync(DefaultProfileId, url);
+                                  await _bookmarkService.IsBookmarkedAsync(ActiveProfileId, url);
     }
 
     private async Task RefreshBookmarksAsync()
     {
-        var items = await _bookmarkService.SearchBookmarksAsync(DefaultProfileId, BookmarkSearchQuery);
+        var items = await _bookmarkService.SearchBookmarksAsync(ActiveProfileId, BookmarkSearchQuery);
         Bookmarks.Clear();
         foreach (var item in items)
         {
@@ -772,7 +870,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private async Task RefreshHistoryAsync()
     {
-        var items = await _historyService.SearchHistoryAsync(DefaultProfileId, HistorySearchQuery);
+        var items = await _historyService.SearchHistoryAsync(ActiveProfileId, HistorySearchQuery);
         HistoryEntries.Clear();
         foreach (var item in items)
         {
@@ -782,11 +880,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private async Task LoadExistingDownloadsAsync(CancellationToken ct)
     {
-        var existing = await _downloadManager.GetDownloadsAsync(DefaultProfileId, ct);
+        var existing = await _downloadManager.GetDownloadsAsync(ActiveProfileId, ct);
         Downloads.Clear();
         foreach (var item in existing)
         {
             Downloads.Add(new DownloadItemViewModel(item, _downloadManager, handle: null, isPrivate: false));
+        }
+    }
+
+    private async Task RefreshProfilesListAsync(CancellationToken ct = default)
+    {
+        var list = await _profileService.GetProfilesAsync(ct);
+        Profiles.Clear();
+        foreach (var p in list)
+        {
+            Profiles.Add(p);
         }
     }
 
@@ -806,8 +914,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 await Task.Delay(TimeSpan.FromMilliseconds(1500), cts.Token).ConfigureAwait(false);
                 var snapshots = BuildSnapshots();
                 await _sessionSnapshotService.SaveSnapshotAsync(
-                    DefaultProfileId,
-                    "default-ws",
+                    ActiveProfileId,
+                    ActiveWorkspaceId,
                     snapshots,
                     windowBounds: null,
                     isCleanExit: false,
