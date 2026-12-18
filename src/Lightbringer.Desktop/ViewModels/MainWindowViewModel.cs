@@ -508,6 +508,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenControlCenter() => _windowService.OpenControlCenterWindow();
+
+    [RelayCommand]
     private void ToggleTabLayout()
     {
         SelectedTabLayout = SelectedTabLayout == TabLayoutMode.Horizontal

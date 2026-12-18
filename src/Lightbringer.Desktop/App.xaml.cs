@@ -60,6 +60,9 @@ public partial class App : System.Windows.Application
             db.Database.EnsureCreated();
         }
 
+        var featureRegistry = _serviceProvider.GetRequiredService<IFeatureRegistry>();
+        featureRegistry.EnsureSeededAsync().GetAwaiter().GetResult();
+
         var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
         mainWindow.Show();
     }
@@ -97,13 +100,20 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IDownloadManager, DownloadService>();
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<IWindowService, WindowService>();
-        services.AddScoped<IEntitlementService, EntitlementService>();
-        services.AddScoped<AuditLogger>();
+        var defaultsPath = Path.Combine(AppContext.BaseDirectory, "appsettings.defaults.json");
+        var defaults = LightbringerDefaults.LoadFromJsonFile(defaultsPath);
+        services.AddSingleton(defaults);
+
+        services.AddSingleton<IEntitlementService>(sp =>
+            new EntitlementService(sp.GetRequiredService<IDbContextFactory<LightbringerDbContext>>(), EditionTier.Free));
+        services.AddSingleton<IAuditLogger, AuditLogger>();
+        services.AddSingleton<IFeatureRegistry, FeatureRegistryService>();
 
         services.AddTransient<ITabManager, TabManager>();
         services.AddTransient<IBrowserEngine, WebView2BrowserEngine>();
         services.AddSingleton<Func<IBrowserEngine>>(sp => () => sp.GetRequiredService<IBrowserEngine>());
         services.AddTransient<ManageProfilesViewModel>();
+        services.AddTransient<ControlCenterViewModel>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
     }
