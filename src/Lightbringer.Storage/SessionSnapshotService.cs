@@ -102,4 +102,50 @@ public sealed class SessionSnapshotService : ISessionSnapshotService
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
     }
+
+    public async Task<SessionRecoveryInfo?> GetUncleanExitRecoveryAsync(string profileId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(profileId);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        var sessionId = $"session-{profileId}";
+        var session = await db.Sessions
+            .AsNoTracking()
+            .Include(s => s.Tabs)
+            .FirstOrDefaultAsync(s => s.Id == sessionId, ct)
+            .ConfigureAwait(false);
+
+        if (session is null || session.IsCleanExit || session.Tabs.Count == 0)
+        {
+            return null;
+        }
+
+        var tabs = session.Tabs
+            .OrderBy(t => t.SortOrder)
+            .Select(t => new SessionTabSnapshot(
+                t.Id,
+                t.Url,
+                t.Title,
+                t.SortOrder,
+                t.IsPinned,
+                t.IsActive,
+                t.TabGroupId,
+                t.WorkspaceId))
+            .ToList();
+
+        return new SessionRecoveryInfo(session.Id, tabs, session.SavedUtc);
+    }
+
+    public async Task MarkCleanExitAsync(string profileId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(profileId);
+        await using var db = await _dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        var sessionId = $"session-{profileId}";
+        var session = await db.Sessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct).ConfigureAwait(false);
+        if (session is not null)
+        {
+            session.IsCleanExit = true;
+            session.SavedUtc = DateTimeOffset.UtcNow.ToString("O");
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        }
+    }
 }

@@ -1,5 +1,21 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## Milestone M8 (`feature/m8-stability`) — 2026-12-19
+- **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):**
+  - **Result:** `Build succeeded. 0 Warning(s), 0 Error(s)` (23.53s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **46 passed**, 0 failed (3.53s) — includes `M8StabilityTests.IdleTabSuspensionPolicy_SkipsActivePinnedSplitAudioAndRecentTabs`.
+  - `Lightbringer.Integration`: **24 passed**, 0 failed (10.65s) — includes `M8StabilityIntegrationTests`:
+    - `DatabaseBackupService_CreatesIntegrityVerifiedBackupAndPrunesOld`
+    - `SessionSnapshotService_DetectsUncleanExitAndClearsOnMarkClean`
+  - `Lightbringer.UITests`: **9 passed**, 0 failed (4.39s) — includes `CrashRecovery_ShowsBannerAndRestoresTabsLazily`.
+  - **Total:** **79 passed**, 0 failed.
+- **Real Kill-Process Crash & Performance Baselines (`Lightbringer.Desktop.exe`):**
+  - **Cold Startup (`MainWindowHandle` ready):** `3511 ms`
+  - **Idle Working Set RAM (post-startup):** `168.1 MB`
+  - **Kill-Process Crash (`Stop-Process -Force`) -> Warm Relaunch:** `2736 ms`, `149.8 MB` Working Set, `MainWindowTitle='Lightbringer Browser'`, `GracefulExited=True`.
+
 ## Milestone M7 (`feature/m7-admin`) — 2026-12-19
 - **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):**

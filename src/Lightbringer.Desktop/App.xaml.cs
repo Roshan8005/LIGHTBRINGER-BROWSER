@@ -53,6 +53,7 @@ public partial class App : System.Windows.Application
         Directory.CreateDirectory(paths.RootDataDirectory);
         Directory.CreateDirectory(paths.ProfilesRootDirectory);
         PrivateTempSweeper.SweepOrphanedFolders(paths.PrivateTempRootDirectory);
+        DatabaseBackupService.CreatePreMigrationBackup(paths.DatabasePath);
 
         var dbFactory = _serviceProvider.GetRequiredService<IDbContextFactory<LightbringerDbContext>>();
         using (var db = dbFactory.CreateDbContext())

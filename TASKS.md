@@ -10,5 +10,5 @@
 | M5 | Privacy & Permissions | P0 | COMPLETED | M4 | Private mode writes 0 SQLite rows; temp folder deleted on close/restart |
 | M6 | UI, Themes & Workspaces | P1 | COMPLETED | M5 | Keyboard nav works; DPI 100%/125%/150% clean; Light/Dark/System |
 | M7 | Admin Foundations (LCC) | P1 | COMPLETED | M6 | Flags validate & rollback safely; zero hardcoded admin secrets |
-| M8 | Stability & Performance | P0 | TODO | M7 | Kill-process crash test restores tabs; startup/RAM baselines logged |
+| M8 | Stability & Performance | P0 | COMPLETED | M7 | Kill-process crash test restores tabs; startup/RAM baselines logged |
 | M9 | v1.0.0 Release Candidate | P0 | TODO | M8 | Clean Win10/11 VM install/upgrade/uninstall; signed draft release |

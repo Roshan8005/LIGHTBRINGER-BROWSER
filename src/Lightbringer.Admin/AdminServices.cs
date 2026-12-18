@@ -121,6 +121,7 @@ public sealed class FeatureRegistryService : IFeatureRegistry
         ("browser.split_screen", true, "Free"),
         ("browser.vertical_tabs", true, "Free"),
         ("browser.session_restore", true, "Free"),
+        ("perf.idle_tab_suspension", true, "Free"),
         ("experimental.diagnostics_verbose", false, "Free")
     ];
 
