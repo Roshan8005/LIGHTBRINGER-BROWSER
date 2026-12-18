@@ -18,6 +18,18 @@ public sealed class DialogService : IDialogService
         return result == MessageBoxResult.Yes;
     }
 
+    public bool ConfirmDeleteProfile(string profileName)
+    {
+        var result = MessageBox.Show(
+            $"Delete profile \"{profileName}\" and permanently remove its local browsing data, cookies, and history from disk?",
+            "Delete Profile",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+
+        return result == MessageBoxResult.Yes;
+    }
+
     public string? ShowSaveHtmlDialog(string defaultFileName)
     {
         var dlg = new SaveFileDialog

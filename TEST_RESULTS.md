@@ -1,5 +1,21 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## Milestone M4 (`feature/m4-profiles`) — 2026-12-19
+- **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):**
+  - **Result:** `Build succeeded. 0 Warning(s), 0 Error(s)` (13.70s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **39 passed**, 0 failed (1.99s).
+  - `Lightbringer.Integration`: **12 passed**, 0 failed (7.07s) — includes `M4ProfileIsolationTests`:
+    - `ProfileService_CrudUniqueDataFolderAndLastProfileDeleteGuard`
+    - `ProfileIsolation_ZeroSqlDataOverlapAcrossProfiles` (bookmarks, history, downloads, search settings)
+    - `ProfileRecovery_RecreatesMissingWebView2Folder`
+    - `WebView2ProfileIsolation_ZeroCookieAndStorageOverlap` (real `WebView2BrowserEngine` STA test proving `document.cookie == ""` and `localStorage.getItem(...) == null` in Profile B after Profile A sets both on `127.0.0.1`).
+  - `Lightbringer.UITests`: **5 passed**, 0 failed (1.99s) — includes `SwitchProfileCommand_DisposesOldTabsAndInitializesNewProfileFolder`.
+  - **Total:** **56 passed**, 0 failed.
+- **WPF Launch Verification (`Lightbringer.Desktop.exe`):**
+  - **Result:** `Launched=True MainWindowTitle='Lightbringer Browser'`, closed cleanly without crash.
+
 ## Milestone M3 (`feature/m3-browsing`) — 2026-12-19
 - **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):**

@@ -178,7 +178,30 @@
                                                 </Style>
                                             </Button.Style>
                                         </Button>
-                                    </Grid>
+                                        <!-- Profiles Drawer -->
+                    <StackPanel Grid.Row="0" Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
+                            <TextBlock Text="Profiles" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                        </DockPanel>
+                        <Button Content="Manage Profiles..." Command="{Binding OpenManageProfilesCommand}" Padding="10,5" Margin="0,0,0,10" HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Profiles}" Background="Transparent" BorderThickness="0"
+                             Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.SwitchProfileCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                        CommandParameter="{Binding}" HorizontalContentAlignment="Left" Background="#0f172a" Foreground="#f8fafc"
+                                        BorderBrush="#334155" BorderThickness="1" Padding="10,8" Margin="0,0,0,6" Cursor="Hand">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="10" Height="10" Fill="{Binding AccentColor}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -199,6 +222,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -227,7 +251,30 @@
                         </TextBox>
                         <Button Grid.Column="1" Content="{Binding BookmarkStarGlyph}" ToolTip="Bookmark this page (Ctrl+D)"
                                 Command="{Binding ToggleBookmarkCommand}" Style="{StaticResource NavButtonStyle}" Width="28" Height="28" Margin="0" />
-                    </Grid>
+                        <!-- Profiles Drawer -->
+                    <StackPanel Grid.Row="0" Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
+                            <TextBlock Text="Profiles" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                        </DockPanel>
+                        <Button Content="Manage Profiles..." Command="{Binding OpenManageProfilesCommand}" Padding="10,5" Margin="0,0,0,10" HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Profiles}" Background="Transparent" BorderThickness="0"
+                             Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.SwitchProfileCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                        CommandParameter="{Binding}" HorizontalContentAlignment="Left" Background="#0f172a" Foreground="#f8fafc"
+                                        BorderBrush="#334155" BorderThickness="1" Padding="10,8" Margin="0,0,0,6" Cursor="Hand">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="10" Height="10" Fill="{Binding AccentColor}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Grid>
                 </Border>
 
                 <ComboBox Grid.Column="5" Width="110" Height="28" Margin="0,0,6,0"
@@ -239,7 +286,15 @@
                 <Button Grid.Column="6" Content="★" ToolTip="Bookmarks (Ctrl+Shift+O)" Command="{Binding ToggleBookmarksPanelCommand}" Style="{StaticResource NavButtonStyle}" />
                 <Button Grid.Column="7" Content="◷" ToolTip="History (Ctrl+H)" Command="{Binding ToggleHistoryPanelCommand}" Style="{StaticResource NavButtonStyle}" />
                 <Button Grid.Column="8" Content="↓" ToolTip="Downloads (Ctrl+J)" Command="{Binding ToggleDownloadsPanelCommand}" Style="{StaticResource NavButtonStyle}" />
-                <Button Grid.Column="9" Content="🔍" ToolTip="Find in Page (Ctrl+F)" Command="{Binding ToggleFindBarCommand}" Style="{StaticResource NavButtonStyle}" Margin="0" />
+                <Button Grid.Column="9" Content="🔍" ToolTip="Find in Page (Ctrl+F)" Command="{Binding ToggleFindBarCommand}" Style="{StaticResource NavButtonStyle}" />
+                <Button Grid.Column="10" Command="{Binding ToggleProfilesPanelCommand}" ToolTip="Profiles"
+                        Background="{Binding ActiveProfileAccent}" Foreground="#f8fafc" BorderThickness="0"
+                        Padding="10,4" Height="28" Cursor="Hand">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding ActiveProfileInitial}" FontWeight="Bold" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding ActiveProfileName}" FontSize="12" MaxWidth="90" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Button>
             </Grid>
         </Border>
 
@@ -361,6 +416,29 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <!-- Profiles Drawer -->
+                    <StackPanel Grid.Row="0" Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseDrawerCommand}" Style="{StaticResource TabCloseButtonStyle}" />
+                            <TextBlock Text="Profiles" Foreground="#f8fafc" FontSize="16" FontWeight="SemiBold" />
+                        </DockPanel>
+                        <Button Content="Manage Profiles..." Command="{Binding OpenManageProfilesCommand}" Padding="10,5" Margin="0,0,0,10" HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding Profiles}" Background="Transparent" BorderThickness="0"
+                             Visibility="{Binding IsProfilesDrawerVisible, Converter={StaticResource BoolToVisibility}}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.SwitchProfileCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                        CommandParameter="{Binding}" HorizontalContentAlignment="Left" Background="#0f172a" Foreground="#f8fafc"
+                                        BorderBrush="#334155" BorderThickness="1" Padding="10,8" Margin="0,0,0,6" Cursor="Hand">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="10" Height="10" Fill="{Binding AccentColor}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

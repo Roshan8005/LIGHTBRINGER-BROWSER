@@ -13,6 +13,7 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly ISecureUriValidator _uriValidator;
     private readonly IBrowserPaths _paths;
+    private readonly string _profileId;
     private bool _isInternalHtmlLoad;
     private bool _isInitialized;
     private bool _disposed;
@@ -21,12 +22,14 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         BrowserTabModel model,
         IBrowserEngine engine,
         ISecureUriValidator uriValidator,
-        IBrowserPaths paths)
+        IBrowserPaths paths,
+        string profileId = "default")
     {
         Model = model;
         Engine = engine;
         _uriValidator = uriValidator;
         _paths = paths;
+        _profileId = string.IsNullOrWhiteSpace(profileId) ? "default" : profileId;
 
         _title = string.IsNullOrWhiteSpace(model.Title) ? "New Tab" : model.Title;
         _addressText = model.Uri?.AbsoluteUri ?? string.Empty;
@@ -109,7 +112,7 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
 
         var options = new BrowserEngineOptions
         {
-            UserDataFolder = _paths.GetProfileUserDataFolder("default"),
+            UserDataFolder = _paths.GetProfileUserDataFolder(_profileId),
             IsPrivate = false,
             AreHostObjectsAllowed = false
         };

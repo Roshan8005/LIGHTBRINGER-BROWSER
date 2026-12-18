@@ -27,10 +27,11 @@ public partial class MainWindow : Window
     }
 
     public Uri? InitialUri { get; set; }
+    public string? InitialProfileId { get; set; }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        await _viewModel.InitializeAsync(InitialUri);
+        await _viewModel.InitializeAsync(InitialUri, InitialProfileId);
         SyncBrowserHost();
     }
 

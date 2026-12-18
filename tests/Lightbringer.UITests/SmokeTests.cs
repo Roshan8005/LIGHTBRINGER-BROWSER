@@ -126,7 +126,8 @@ public sealed class MainWindowViewModelTests
     private sealed class StubWindowService : IWindowService
     {
         public int OpenedWindows { get; private set; }
-        public void OpenNewWindow(Uri? initialUri = null) => OpenedWindows++;
+        public void OpenNewWindow(Uri? initialUri = null, string? profileId = null) => OpenedWindows++;
+        public void OpenManageProfilesDialog(Func<Task> onClosedRefresh) { }
     }
 
     private sealed class StubSearchEngineService : ISearchEngineService
@@ -179,8 +180,27 @@ public sealed class MainWindowViewModelTests
     {
         public bool ConfirmDangerousResult { get; set; }
         public bool ConfirmDangerousDownload(string fileName, Uri sourceUri) => ConfirmDangerousResult;
+        public bool ConfirmDeleteProfile(string profileName) => true;
         public string? ShowSaveHtmlDialog(string defaultFileName) => null;
         public string? ShowOpenHtmlDialog() => null;
+    }
+
+    private sealed class StubProfileService : IProfileService
+    {
+        public List<ProfileEntity> Items { get; } =
+        [
+            new ProfileEntity { Id = "default", Name = "Default", AccentColor = "#0f2b4c", DataFolder = @"C:\temp\default\webview2", IsDefault = true },
+            new ProfileEntity { Id = "prof-2", Name = "Work", AccentColor = "#0369a1", DataFolder = @"C:\temp\prof-2\webview2", IsDefault = false }
+        ];
+
+        public Task<ProfileEntity> EnsureDefaultProfileAsync(CancellationToken ct = default) => Task.FromResult(Items[0]);
+        public Task<IReadOnlyList<ProfileEntity>> GetProfilesAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ProfileEntity>>(Items);
+        public Task<ProfileEntity?> GetProfileAsync(string profileId, CancellationToken ct = default) => Task.FromResult(Items.FirstOrDefault(p => p.Id == profileId));
+        public Task<ProfileEntity> CreateProfileAsync(string name, string icon = "globe", string accentColor = "#0f2b4c", CancellationToken ct = default) => Task.FromResult(Items[1]);
+        public Task UpdateProfileAsync(string profileId, string name, string icon, string accentColor, CancellationToken ct = default) => Task.CompletedTask;
+        public Task SetDefaultProfileAsync(string profileId, CancellationToken ct = default) => Task.CompletedTask;
+        public Task DeleteProfileAsync(string profileId, bool deleteDiskData = false, CancellationToken ct = default) => Task.CompletedTask;
+        public void EnsureProfileFolderHealthy(ProfileEntity profile) { }
     }
 
     private static (MainWindowViewModel Vm, List<TestBrowserEngine> Engines, StubSessionSnapshotService Sessions, StubWindowService Windows, StubDialogService Dialogs) CreateSut()
@@ -205,7 +225,8 @@ public sealed class MainWindowViewModelTests
             new StubBookmarkService(),
             new StubHistoryService(),
             new StubDownloadManager(),
-            dialogs);
+            dialogs,
+            new StubProfileService());
         return (vm, engines, sessions, windows, dialogs);
     }
 
@@ -272,5 +293,20 @@ public sealed class MainWindowViewModelTests
         var args = engines[0].RaiseDownloadStarting(new Uri("https://example.com/setup.exe"), "setup.exe");
         Assert.True(args.Cancel);
         Assert.Empty(vm.Downloads);
+    }
+
+    [Fact]
+    public async Task SwitchProfileCommand_DisposesOldTabsAndInitializesNewProfileFolder()
+    {
+        var (vm, engines, _, _, _) = CreateSut();
+        await vm.InitializeAsync();
+        Assert.Equal("default", vm.ActiveProfileId);
+
+        var workProfile = vm.Profiles.First(p => p.Id == "prof-2");
+        await vm.SwitchProfileCommand.ExecuteAsync(workProfile);
+
+        Assert.Equal("prof-2", vm.ActiveProfileId);
+        Assert.True(engines[0].IsDisposed);
+        Assert.Contains("prof-2", engines[1].InitializedOptions!.UserDataFolder, StringComparison.OrdinalIgnoreCase);
     }
 }
