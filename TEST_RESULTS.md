@@ -1,5 +1,17 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## LIGHTBRINGER GLOBAL Homepage (`feature/homepage-global`) — 2026-12-19
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):** `Build succeeded. 0 Warning(s), 0 Error(s)` (18.18s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **47 passed**, 0 failed (3.16s) — includes `BrowserHomepageConstantsTests.DefaultHomepageUri_UsesVirtualHttpsLocalHost`.
+  - `Lightbringer.Integration`: **24 passed**, 0 failed (9.56s).
+  - `Lightbringer.UITests`: **9 passed**, 0 failed (4.29s).
+  - **Total:** **80 passed**, 0 failed.
+- **Updated Velopack RC Artifacts (`./artifacts/releases/` & `G:\Lightbringer-v1.0.0\`):**
+  - `LightbringerBrowser-win-Setup.exe` — `cdb74b3c0d71774999bcaa7d4c383a56a20994d883b417ec77fcc73d4275bb95`
+  - `LightbringerBrowser-win-Portable.zip` — `cc9ab0bc3a8360363a9e93376abeb09586982f3a7aacd31f35a6cf803f6fd948`
+  - `LightbringerBrowser-1.0.0-full.nupkg` — `a79fbea52cab7c796575556f001bf7025b5a2b1aa41845b14c7b0d6cc1f8260a`
+
 ## Milestone M9 / OSS Launch RC (`feature/v1-oss-launch`) — 2026-12-19
 - **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`), Velopack CLI `1.2.161`
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):**

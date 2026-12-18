@@ -342,7 +342,10 @@ public sealed class MainWindowViewModelTests
         Assert.Single(vm.Tabs);
         Assert.NotNull(vm.ActiveTab);
         Assert.False(engines[0].InitializedOptions!.AreHostObjectsAllowed);
-        Assert.Contains("LIGHTBRINGER BROWSER", engines[0].LastHtml, StringComparison.Ordinal);
+        Assert.Equal(BrowserHomepageConstants.LocalHomepageHost, engines[0].InitializedOptions!.VirtualHostName);
+        var loadedHomepage = engines[0].LastNavigatedUri?.AbsoluteUri == BrowserHomepageConstants.DefaultHomepageUrl ||
+                             (engines[0].LastHtml?.Contains("LIGHTBRINGER BROWSER", StringComparison.Ordinal) ?? false);
+        Assert.True(loadedHomepage);
     }
 
     [Fact]

@@ -99,6 +99,16 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
         core.Settings.AreDefaultScriptDialogsEnabled = true;
         core.Settings.IsStatusBarEnabled = false;
 
+        if (!string.IsNullOrWhiteSpace(options.VirtualHostName) &&
+            !string.IsNullOrWhiteSpace(options.VirtualHostFolderPath) &&
+            Directory.Exists(options.VirtualHostFolderPath))
+        {
+            core.SetVirtualHostNameToFolderMapping(
+                options.VirtualHostName,
+                options.VirtualHostFolderPath,
+                CoreWebView2HostResourceAccessKind.DenyCors);
+        }
+
         if (!string.IsNullOrWhiteSpace(options.UserAgent))
         {
             core.Settings.UserAgent = options.UserAgent;

@@ -7,7 +7,7 @@ namespace Lightbringer.Admin;
 /// </summary>
 public sealed class LightbringerDefaults
 {
-    public string HomepageUrl { get; set; } = "about:blank";
+    public string HomepageUrl { get; set; } = "https://lightbringer.local/index.html";
     public string DefaultSearchEngineId { get; set; } = "duckduckgo";
     public string UpdateChannel { get; set; } = "Stable";
     public string DefaultTheme { get; set; } = "System";

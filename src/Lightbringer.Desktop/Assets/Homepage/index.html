@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lightbringer Global — New Tab</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Cosmic Starfield + Earth Horizon + Mountain Silhouette -->
+  <div class="cosmos" aria-hidden="true">
+    <div class="stars stars-sm"></div>
+    <div class="stars stars-md"></div>
+    <svg class="horizon-svg" viewBox="0 0 1440 480" preserveAspectRatio="none">
+      <defs>
+        <radialGradient id="earthGlow" cx="50%" cy="100%" r="70%">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45" />
+          <stop offset="45%" stop-color="#0284c7" stop-opacity="0.18" />
+          <stop offset="100%" stop-color="#030a18" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="arcStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#0284c7" stop-opacity="0" />
+          <stop offset="25%" stop-color="#38bdf8" stop-opacity="0.7" />
+          <stop offset="50%" stop-color="#bae6fd" stop-opacity="0.95" />
+          <stop offset="75%" stop-color="#38bdf8" stop-opacity="0.7" />
+          <stop offset="100%" stop-color="#0284c7" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="720" cy="560" rx="920" ry="340" fill="url(#earthGlow)" />
+      <path d="M -80,440 Q 720,170 1520,440" fill="none" stroke="url(#arcStroke)" stroke-width="2.5" />
+      <path d="M 120,450 Q 720,235 1320,450" fill="none" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="4 6" />
+    </svg>
+    <svg class="mountains-svg" viewBox="0 0 1440 160" preserveAspectRatio="none">
+      <path d="M0,160 L0,115 L140,72 L265,108 L410,58 L560,112 L710,64 L880,114 L1040,54 L1210,104 L1340,68 L1440,98 L1440,160 Z" fill="#020612" fill-opacity="0.88" />
+    </svg>
+  </div>
+
+  <div class="page-shell">
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22">
+            <path d="M9 6h5v15h9v5H9z" fill="#38bdf8" />
+          </svg>
+        </div>
+        <span class="brand-text">LIGHTBRINGER <strong>BROWSER</strong></span>
+      </div>
+
+      <nav class="nav-pills" aria-label="Primary sections">
+        <button type="button" class="nav-pill active" data-section="home">Home</button>
+        <button type="button" class="nav-pill" data-section="explore">Explore</button>
+        <button type="button" class="nav-pill" data-section="ecosystem">Ecosystem</button>
+        <button type="button" class="nav-pill" data-section="opportunities">Opportunities</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" class="ghost-btn" id="visionBtn">Our Vision</button>
+        <button type="button" class="icon-btn" id="homepagePrefsBtn" title="Homepage Preferences" aria-label="Homepage Preferences">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.84 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Hero Section -->
+      <section class="hero">
+        <div class="orbital-emblem" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="52" height="52" fill="none">
+            <circle cx="32" cy="32" r="18" stroke="#38bdf8" stroke-width="1.8" />
+            <ellipse cx="32" cy="32" rx="28" ry="10" transform="rotate(-22 32 32)" stroke="#7dd3fc" stroke-width="1.3" stroke-opacity="0.8" />
+            <ellipse cx="32" cy="32" rx="10" ry="18" stroke="#38bdf8" stroke-width="1.2" stroke-opacity="0.6" />
+            <line x1="14" y1="32" x2="50" y2="32" stroke="#38bdf8" stroke-width="1.2" stroke-opacity="0.6" />
+            <circle cx="54" cy="21" r="2.5" fill="#bae6fd" />
+          </svg>
+        </div>
+
+        <h1 class="hero-title">LIGHTBRINGER <span class="gradient-word">GLOBAL</span></h1>
+        <p class="hero-subtitle">One World. One Digital Ecosystem. Unlimited Possibilities.</p>
+        <p class="hero-tagline"><em>A unified gateway to connect, learn, build, and grow together across borders.</em></p>
+
+        <!-- 5-Item Value Strip -->
+        <div class="value-strip" role="list">
+          <div class="value-item" role="listitem">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" />
+            </svg>
+            <span>Connect with people worldwide</span>
+          </div>
+          <div class="value-divider" aria-hidden="true"></div>
+          <div class="value-item" role="listitem">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="12" cy="12" r="9" />
+              <polygon points="10 10 16 8 14 14 8 16 10 10" />
+            </svg>
+            <span>Discover platforms and opportunities</span>
+          </div>
+          <div class="value-divider" aria-hidden="true"></div>
+          <div class="value-item" role="listitem">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M2 10l10-5 10 5-10 5z" />
+              <path d="M6 12v5c3 2 9 2 12 0v-5" />
+            </svg>
+            <span>Learn new skills and grow</span>
+          </div>
+          <div class="value-divider" aria-hidden="true"></div>
+          <div class="value-item" role="listitem">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="3" y="7" width="18" height="13" rx="2" />
+              <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            </svg>
+            <span>Build businesses and collaborate</span>
+          </div>
+          <div class="value-divider" aria-hidden="true"></div>
+          <div class="value-item" role="listitem">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M12 2l3 6 6 .9-4.4 4.3 1 6.1L12 16.5 6.4 19.3l1-6.1L3 8.9 9 8z" />
+            </svg>
+            <span>Earn through participation</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Centerpiece Search Bar -->
+      <section class="search-section" aria-label="Search">
+        <form id="searchForm" class="search-pill">
+          <span class="google-g" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20">
+              <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.7z" />
+              <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z" />
+              <path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10 0 12s.4 3.8 1.2 5.4l4-3.1z" />
+              <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c.9-2.9 3.6-4.9 6.8-4.9z" />
+            </svg>
+          </span>
+          <input id="searchInput" type="text" placeholder="Search Google or enter a website address..." autocomplete="off" aria-label="Search Google or enter a website address" />
+          <button type="button" id="voiceBtn" class="search-action" title="Voice search" aria-label="Voice search">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9">
+              <rect x="9" y="2" width="6" height="12" rx="3" />
+              <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" />
+            </svg>
+          </button>
+          <button type="submit" class="search-submit" title="Search" aria-label="Submit search">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="16.5" y1="16.5" x2="21" y2="21" />
+            </svg>
+          </button>
+        </form>
+      </section>
+
+      <!-- Shortcut Tiles -->
+      <section class="shortcuts-section" aria-label="Quick shortcuts">
+        <div id="shortcutsGrid" class="shortcuts-grid"></div>
+      </section>
+
+      <!-- 4 Glowing Ecosystem Cards -->
+      <section class="ecosystem-section" id="ecosystemSection" aria-label="Lightbringer Ecosystem">
+        <div class="ecosystem-grid">
+          <article class="eco-card" data-eco="social">
+            <div class="eco-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#38bdf8" stroke-width="1.8">
+                <circle cx="9" cy="8" r="3.5" />
+                <path d="M2.5 19c0-3 2.9-5 6.5-5s6.5 2 6.5 5" />
+                <circle cx="17" cy="9" r="2.5" />
+                <path d="M16 14c2.8.3 5 2 5 4.5" />
+              </svg>
+            </div>
+            <h2>Social World</h2>
+            <p>Connect with communities, creators, and builders across borders.</p>
+            <button type="button" class="eco-arrow" data-eco="social" aria-label="Open Social World details">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </button>
+          </article>
+
+          <article class="eco-card" data-eco="communication">
+            <div class="eco-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#38bdf8" stroke-width="1.8">
+                <path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-4-.9L3 21l1.9-5.3A8.5 8.5 0 1 1 21 11.5z" />
+              </svg>
+            </div>
+            <h2>Communication</h2>
+            <p>Seamless messaging, voice, and real-time collaboration tools.</p>
+            <button type="button" class="eco-arrow" data-eco="communication" aria-label="Open Communication details">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </button>
+          </article>
+
+          <article class="eco-card" data-eco="opportunities">
+            <div class="eco-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#38bdf8" stroke-width="1.8">
+                <path d="M12 2l2.5 5.5L20 10l-5.5 2.5L12 18l-2.5-5.5L4 10l5.5-2.5z" />
+              </svg>
+            </div>
+            <h2>Opportunities</h2>
+            <p>Discover projects, careers, grants, and global participation.</p>
+            <button type="button" class="eco-arrow" data-eco="opportunities" aria-label="Open Opportunities details">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </button>
+          </article>
+
+          <article class="eco-card" data-eco="digital">
+            <div class="eco-icon">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#38bdf8" stroke-width="1.8">
+                <rect x="3" y="4" width="18" height="14" rx="2" />
+                <path d="M8 21h8M12 18v3" />
+              </svg>
+            </div>
+            <h2>Digital World</h2>
+            <p>Explore decentralized tools, learning hubs, and open platforms.</p>
+            <button type="button" class="eco-arrow" data-eco="digital" aria-label="Open Digital World details">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </button>
+          </article>
+        </div>
+      </section>
+
+      <!-- Bottom Motto -->
+      <section class="motto-section">
+        <div class="motto-keywords">BUILD &bull; CONNECT &bull; LEARN &bull; EARN &bull; GROW</div>
+        <div class="motto-line">
+          <svg class="infinity-svg" viewBox="0 0 36 18" width="26" height="13" fill="none">
+            <path d="M9 15c-3.5 0-6-2.7-6-6s2.5-6 6-6c4.5 0 7.5 12 12 12 3.5 0 6-2.7 6-6s-2.5-6-6-6c-4.5 0-7.5 12-12 12z" stroke="#38bdf8" stroke-width="2" />
+          </svg>
+          <em>Together, let's create a greater digital tomorrow.</em>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span>Lightbringer Browser v1.0 &bull; Created by Roshan Kumar Sah</span>
+      <span>
+        A Global Ecosystem Initiative &bull;
+        <a href="https://github.com/Roshan8005/LIGHTBRINGER-BROWSER" target="_top" rel="noopener noreferrer">GitHub</a>
+      </span>
+    </footer>
+  </div>
+
+  <!-- Add Shortcut Modal -->
+  <div id="shortcutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle">
+    <div class="modal-card">
+      <h3 id="shortcutModalTitle">Add Shortcut</h3>
+      <form id="shortcutForm">
+        <label>
+          Name
+          <input id="shortcutName" type="text" placeholder="e.g. GitHub" maxlength="24" required />
+        </label>
+        <label>
+          URL (https:// or http://)
+          <input id="shortcutUrl" type="url" placeholder="https://github.com" required />
+        </label>
+        <p id="shortcutError" class="modal-error"></p>
+        <div class="modal-actions">
+          <button type="button" id="cancelShortcutBtn" class="ghost-btn">Cancel</button>
+          <button type="submit" class="primary-btn">Save Shortcut</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Info / Ecosystem / Vision Modal -->
+  <div id="infoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+    <div class="modal-card">
+      <h3 id="infoModalTitle">Lightbringer Global</h3>
+      <p id="infoModalBody" class="modal-body"></p>
+      <div class="modal-actions">
+        <a id="infoModalLink" class="ghost-btn" href="https://github.com/Roshan8005/LIGHTBRINGER-BROWSER">Open GitHub Repository</a>
+        <button type="button" id="closeInfoBtn" class="primary-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
