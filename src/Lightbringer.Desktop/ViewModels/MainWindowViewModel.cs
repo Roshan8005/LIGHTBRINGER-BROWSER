@@ -1,25 +1,42 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Lightbringer.Application.Services;
 using Lightbringer.Application.Tabs;
 using Lightbringer.Core.Engine;
+using Lightbringer.Core.Entities;
 using Lightbringer.Core.Services;
 using Lightbringer.Desktop.Services;
 
 namespace Lightbringer.Desktop.ViewModels;
 
+public enum SideDrawerKind
+{
+    None = 0,
+    Bookmarks = 1,
+    History = 2,
+    Downloads = 3
+}
+
 /// <summary>
-/// Coordinates tabs, keyboard shortcuts, multi-window creation, and debounced session snapshots.
+/// Coordinates tabs, bookmarks, history, downloads, search engine selection, page utilities, and session snapshots.
 /// </summary>
 public sealed partial class MainWindowViewModel : ObservableObject
 {
+    private const string DefaultProfileId = "default";
     private readonly ITabManager _tabManager;
     private readonly Func<IBrowserEngine> _engineFactory;
     private readonly ISecureUriValidator _uriValidator;
     private readonly IBrowserPaths _paths;
     private readonly ISessionSnapshotService _sessionSnapshotService;
     private readonly IWindowService _windowService;
+    private readonly ISearchEngineService _searchEngineService;
+    private readonly IBookmarkService _bookmarkService;
+    private readonly IHistoryService _historyService;
+    private readonly IDownloadManager _downloadManager;
+    private readonly IDialogService _dialogService;
     private CancellationTokenSource? _snapshotDebounceCts;
     private bool _isInitialized;
     private bool _isClosing;
@@ -30,7 +47,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ISecureUriValidator uriValidator,
         IBrowserPaths paths,
         ISessionSnapshotService sessionSnapshotService,
-        IWindowService windowService)
+        IWindowService windowService,
+        ISearchEngineService searchEngineService,
+        IBookmarkService bookmarkService,
+        IHistoryService historyService,
+        IDownloadManager downloadManager,
+        IDialogService dialogService)
     {
         _tabManager = tabManager;
         _engineFactory = engineFactory;
@@ -38,9 +60,25 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _paths = paths;
         _sessionSnapshotService = sessionSnapshotService;
         _windowService = windowService;
+        _searchEngineService = searchEngineService;
+        _bookmarkService = bookmarkService;
+        _historyService = historyService;
+        _downloadManager = downloadManager;
+        _dialogService = dialogService;
+
+        foreach (var preset in _searchEngineService.GetBuiltInPresets())
+        {
+            SearchEnginePresets.Add(preset);
+        }
+
+        _selectedSearchEngine = SearchEnginePresets.FirstOrDefault();
     }
 
     public ObservableCollection<TabViewModel> Tabs { get; } = new();
+    public ObservableCollection<SearchEnginePreset> SearchEnginePresets { get; } = new();
+    public ObservableCollection<BookmarkEntity> Bookmarks { get; } = new();
+    public ObservableCollection<HistoryEntryEntity> HistoryEntries { get; } = new();
+    public ObservableCollection<DownloadItemViewModel> Downloads { get; } = new();
 
     [ObservableProperty]
     private TabViewModel? _activeTab;
@@ -67,8 +105,56 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(GoForwardCommand))]
     private bool _canGoForward;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BookmarkStarGlyph))]
+    private bool _isCurrentPageBookmarked;
+
+    [ObservableProperty]
+    private SearchEnginePreset? _selectedSearchEngine;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDrawerOpen))]
+    [NotifyPropertyChangedFor(nameof(IsBookmarksDrawerVisible))]
+    [NotifyPropertyChangedFor(nameof(IsHistoryDrawerVisible))]
+    [NotifyPropertyChangedFor(nameof(IsDownloadsDrawerVisible))]
+    private SideDrawerKind _activeDrawer = SideDrawerKind.None;
+
+    [ObservableProperty]
+    private string _bookmarkSearchQuery = string.Empty;
+
+    [ObservableProperty]
+    private string _historySearchQuery = string.Empty;
+
+    [ObservableProperty]
+    private bool _isFindBarOpen;
+
+    [ObservableProperty]
+    private string _findQuery = string.Empty;
+
+    [ObservableProperty]
+    private string _findStatusText = string.Empty;
+
+    [ObservableProperty]
+    private string _zoomPercentText = "100%";
+
     public string ReloadOrStopGlyph => IsLoading ? "✕" : "↻";
     public string ReloadOrStopTooltip => IsLoading ? "Stop loading (Esc)" : "Reload page (Ctrl+R)";
+    public string BookmarkStarGlyph => IsCurrentPageBookmarked ? "★" : "☆";
+    public bool IsDrawerOpen => ActiveDrawer != SideDrawerKind.None;
+    public bool IsBookmarksDrawerVisible => ActiveDrawer == SideDrawerKind.Bookmarks;
+    public bool IsHistoryDrawerVisible => ActiveDrawer == SideDrawerKind.History;
+    public bool IsDownloadsDrawerVisible => ActiveDrawer == SideDrawerKind.Downloads;
+
+    partial void OnSelectedSearchEngineChanged(SearchEnginePreset? value)
+    {
+        if (value is not null && _isInitialized)
+        {
+            _ = _searchEngineService.SetActiveSearchEngineAsync(DefaultProfileId, value.Id);
+        }
+    }
+
+    partial void OnBookmarkSearchQueryChanged(string value) => _ = RefreshBookmarksAsync();
+    partial void OnHistorySearchQueryChanged(string value) => _ = RefreshHistoryAsync();
 
     public async Task InitializeAsync(Uri? initialUri = null, CancellationToken ct = default)
     {
@@ -78,14 +164,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         _isInitialized = true;
+        var activePreset = await _searchEngineService.GetActiveSearchEngineAsync(DefaultProfileId, ct);
+        SelectedSearchEngine = SearchEnginePresets.FirstOrDefault(p => p.Id == activePreset.Id) ?? activePreset;
+
+        await LoadExistingDownloadsAsync(ct);
         await CreateAndActivateTabAsync(initialUri, ct);
     }
 
     [RelayCommand]
-    private async Task NewTabAsync()
-    {
-        await CreateAndActivateTabAsync(initialUri: null);
-    }
+    private async Task NewTabAsync() => await CreateAndActivateTabAsync(initialUri: null);
 
     [RelayCommand]
     private async Task CloseTabAsync(TabViewModel? tab)
@@ -172,13 +259,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private async Task NextTabAsync()
     {
         var next = _tabManager.SelectNextTab();
-        if (next is null)
-        {
-            return;
-        }
-
-        var vm = Tabs.FirstOrDefault(t => t.Id == next.Id);
-        if (vm is not null)
+        if (next is not null && Tabs.FirstOrDefault(t => t.Id == next.Id) is { } vm)
         {
             await ActivateTabAsync(vm);
         }
@@ -188,13 +269,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private async Task PreviousTabAsync()
     {
         var prev = _tabManager.SelectPreviousTab();
-        if (prev is null)
-        {
-            return;
-        }
-
-        var vm = Tabs.FirstOrDefault(t => t.Id == prev.Id);
-        if (vm is not null)
+        if (prev is not null && Tabs.FirstOrDefault(t => t.Id == prev.Id) is { } vm)
         {
             await ActivateTabAsync(vm);
         }
@@ -215,42 +290,24 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ToggleMuteTab(TabViewModel? tab)
-    {
-        var target = tab ?? ActiveTab;
-        target?.ToggleMute();
-    }
+    private void ToggleMuteTab(TabViewModel? tab) => (tab ?? ActiveTab)?.ToggleMute();
 
     [RelayCommand]
     private void MoveTabLeft(TabViewModel? tab)
     {
         var target = tab ?? ActiveTab;
-        if (target is null)
-        {
-            return;
-        }
-
+        if (target is null) return;
         var index = Tabs.IndexOf(target);
-        if (index > 0)
-        {
-            MoveTab(index, index - 1);
-        }
+        if (index > 0) MoveTab(index, index - 1);
     }
 
     [RelayCommand]
     private void MoveTabRight(TabViewModel? tab)
     {
         var target = tab ?? ActiveTab;
-        if (target is null)
-        {
-            return;
-        }
-
+        if (target is null) return;
         var index = Tabs.IndexOf(target);
-        if (index >= 0 && index < Tabs.Count - 1)
-        {
-            MoveTab(index, index + 1);
-        }
+        if (index >= 0 && index < Tabs.Count - 1) MoveTab(index, index + 1);
     }
 
     public bool MoveTab(int oldIndex, int newIndex)
@@ -266,10 +323,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void NewWindow()
-    {
-        _windowService.OpenNewWindow();
-    }
+    private void NewWindow() => _windowService.OpenNewWindow();
 
     [RelayCommand]
     private async Task NavigateAsync()
@@ -279,7 +333,15 @@ public sealed partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        await ActiveTab.NavigateToInputAsync(AddressText);
+        var template = SelectedSearchEngine?.UrlTemplate ?? "https://duckduckgo.com/?q={searchTerms}";
+        var targetUri = SecureUriValidator.NormalizeAddressInput(AddressText, template);
+        if (!_uriValidator.IsAllowedNavigationUri(targetUri))
+        {
+            StatusText = $"Blocked unsupported scheme: {targetUri.Scheme}";
+            return;
+        }
+
+        await ActiveTab.NavigateToUriAsync(targetUri);
         ScheduleSessionSave();
     }
 
@@ -298,7 +360,204 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (ActiveTab is not null)
         {
             await ActiveTab.LoadStartPageAsync();
+            await RefreshCurrentBookmarkStateAsync();
             ScheduleSessionSave();
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleBookmarkAsync()
+    {
+        var uri = ActiveTab?.Model.Uri;
+        if (uri is null || !_uriValidator.IsAllowedNavigationUri(uri) || uri.Scheme.Equals("about", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (IsCurrentPageBookmarked)
+        {
+            await _bookmarkService.RemoveByUrlAsync(DefaultProfileId, uri.AbsoluteUri);
+            IsCurrentPageBookmarked = false;
+            StatusText = "Bookmark removed";
+        }
+        else
+        {
+            await _bookmarkService.AddBookmarkAsync(DefaultProfileId, ActiveTab!.Title, uri.AbsoluteUri);
+            IsCurrentPageBookmarked = true;
+            StatusText = "Bookmarked";
+        }
+
+        if (IsBookmarksDrawerVisible)
+        {
+            await RefreshBookmarksAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleBookmarksPanelAsync()
+    {
+        ActiveDrawer = ActiveDrawer == SideDrawerKind.Bookmarks ? SideDrawerKind.None : SideDrawerKind.Bookmarks;
+        if (IsBookmarksDrawerVisible)
+        {
+            await RefreshBookmarksAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenBookmarkAsync(BookmarkEntity? bookmark)
+    {
+        if (bookmark is null || !Uri.TryCreate(bookmark.Url, UriKind.Absolute, out var uri))
+        {
+            return;
+        }
+
+        if (ActiveTab is not null)
+        {
+            await ActiveTab.NavigateToUriAsync(uri);
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteBookmarkAsync(BookmarkEntity? bookmark)
+    {
+        if (bookmark is null) return;
+        await _bookmarkService.DeleteBookmarkAsync(bookmark.Id);
+        await RefreshBookmarksAsync();
+        await RefreshCurrentBookmarkStateAsync();
+    }
+
+    [RelayCommand]
+    private async Task ExportBookmarksAsync()
+    {
+        var path = _dialogService.ShowSaveHtmlDialog("lightbringer-bookmarks.html");
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        var html = await _bookmarkService.ExportNetscapeHtmlAsync(DefaultProfileId);
+        await File.WriteAllTextAsync(path, html);
+        StatusText = "Bookmarks exported";
+    }
+
+    [RelayCommand]
+    private async Task ImportBookmarksAsync()
+    {
+        var path = _dialogService.ShowOpenHtmlDialog();
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+
+        var html = await File.ReadAllTextAsync(path);
+        var count = await _bookmarkService.ImportNetscapeHtmlAsync(DefaultProfileId, html);
+        await RefreshBookmarksAsync();
+        StatusText = $"Imported {count} bookmarks";
+    }
+
+    [RelayCommand]
+    private async Task ToggleHistoryPanelAsync()
+    {
+        ActiveDrawer = ActiveDrawer == SideDrawerKind.History ? SideDrawerKind.None : SideDrawerKind.History;
+        if (IsHistoryDrawerVisible)
+        {
+            await RefreshHistoryAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenHistoryEntryAsync(HistoryEntryEntity? entry)
+    {
+        if (entry is null || !Uri.TryCreate(entry.Url, UriKind.Absolute, out var uri))
+        {
+            return;
+        }
+
+        if (ActiveTab is not null)
+        {
+            await ActiveTab.NavigateToUriAsync(uri);
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteHistoryEntryAsync(HistoryEntryEntity? entry)
+    {
+        if (entry is null) return;
+        await _historyService.DeleteEntryAsync(entry.Id);
+        await RefreshHistoryAsync();
+    }
+
+    [RelayCommand]
+    private async Task ClearHistoryAsync()
+    {
+        await _historyService.ClearAllAsync(DefaultProfileId);
+        await RefreshHistoryAsync();
+        StatusText = "History cleared";
+    }
+
+    [RelayCommand]
+    private void ToggleDownloadsPanel()
+    {
+        ActiveDrawer = ActiveDrawer == SideDrawerKind.Downloads ? SideDrawerKind.None : SideDrawerKind.Downloads;
+    }
+
+    [RelayCommand]
+    private void CloseDrawer() => ActiveDrawer = SideDrawerKind.None;
+
+    [RelayCommand]
+    private void ToggleFindBar()
+    {
+        IsFindBarOpen = !IsFindBarOpen;
+        if (!IsFindBarOpen)
+        {
+            FindStatusText = string.Empty;
+        }
+    }
+
+    [RelayCommand]
+    private void CloseFindBar()
+    {
+        IsFindBarOpen = false;
+        FindStatusText = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task FindNextAsync()
+    {
+        if (ActiveTab is null || string.IsNullOrEmpty(FindQuery)) return;
+        var found = await ActiveTab.FindInPageAsync(FindQuery, forward: true);
+        FindStatusText = found > 0 ? "Match found" : "No matches";
+    }
+
+    [RelayCommand]
+    private async Task FindPreviousAsync()
+    {
+        if (ActiveTab is null || string.IsNullOrEmpty(FindQuery)) return;
+        var found = await ActiveTab.FindInPageAsync(FindQuery, forward: false);
+        FindStatusText = found > 0 ? "Match found" : "No matches";
+    }
+
+    [RelayCommand]
+    private void ZoomIn()
+    {
+        ActiveTab?.ZoomIn();
+        UpdateZoomDisplay();
+    }
+
+    [RelayCommand]
+    private void ZoomOut()
+    {
+        ActiveTab?.ZoomOut();
+        UpdateZoomDisplay();
+    }
+
+    [RelayCommand]
+    private void ResetZoom()
+    {
+        ActiveTab?.ResetZoom();
+        UpdateZoomDisplay();
+    }
+
+    [RelayCommand]
+    private async Task PrintAsync()
+    {
+        if (ActiveTab is not null)
+        {
+            await ActiveTab.PrintAsync();
         }
     }
 
@@ -310,7 +569,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         var snapshots = BuildSnapshots();
         await _sessionSnapshotService.SaveSnapshotAsync(
-            "default",
+            DefaultProfileId,
             "default-ws",
             snapshots,
             windowBounds,
@@ -340,6 +599,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         var engine = _engineFactory();
         var vm = new TabViewModel(model, engine, _uriValidator, _paths);
         vm.OpenNewTabRequested += OnTabOpenNewTabRequested;
+        vm.DownloadRequested += OnTabDownloadRequested;
+        vm.PageLoaded += OnTabPageLoaded;
         vm.TabStateChanged += OnTabStateChanged;
         Tabs.Add(vm);
         return vm;
@@ -348,6 +609,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     private void UnhookTab(TabViewModel tab)
     {
         tab.OpenNewTabRequested -= OnTabOpenNewTabRequested;
+        tab.DownloadRequested -= OnTabDownloadRequested;
+        tab.PageLoaded -= OnTabPageLoaded;
         tab.TabStateChanged -= OnTabStateChanged;
         if (ActiveTab == tab)
         {
@@ -369,6 +632,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         SyncFromActiveTab();
 
         await tab.EnsureInitializedAsync(ct);
+        await RefreshCurrentBookmarkStateAsync();
     }
 
     private void SyncTabsOrder()
@@ -403,6 +667,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             IsLoading = false;
             CanGoBack = false;
             CanGoForward = false;
+            ZoomPercentText = "100%";
             return;
         }
 
@@ -414,11 +679,22 @@ public sealed partial class MainWindowViewModel : ObservableObject
         IsLoading = ActiveTab.IsLoading;
         CanGoBack = ActiveTab.CanGoBack;
         CanGoForward = ActiveTab.CanGoForward;
+        UpdateZoomDisplay();
+    }
+
+    private void UpdateZoomDisplay()
+    {
+        var factor = ActiveTab?.ZoomFactor ?? 1.0;
+        ZoomPercentText = $"{Math.Round(factor * 100):0}%";
     }
 
     private void OnActiveTabPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         SyncFromActiveTab();
+        if (e.PropertyName == nameof(TabViewModel.AddressText))
+        {
+            _ = RefreshCurrentBookmarkStateAsync();
+        }
     }
 
     private async void OnTabOpenNewTabRequested(object? sender, Uri uri)
@@ -426,17 +702,97 @@ public sealed partial class MainWindowViewModel : ObservableObject
         await CreateAndActivateTabAsync(uri);
     }
 
-    private void OnTabStateChanged(object? sender, EventArgs e)
+    private async void OnTabPageLoaded(object? sender, Uri uri)
     {
-        ScheduleSessionSave();
+        if (sender is TabViewModel tab)
+        {
+            await _historyService.RecordVisitAsync(DefaultProfileId, uri, tab.Title, isPrivate: false);
+            if (tab == ActiveTab)
+            {
+                await RefreshCurrentBookmarkStateAsync();
+            }
+
+            if (IsHistoryDrawerVisible)
+            {
+                await RefreshHistoryAsync();
+            }
+        }
+    }
+
+    private async void OnTabDownloadRequested(object? sender, DownloadRequestEventArgs e)
+    {
+        if (DangerousFileClassifier.IsDangerousExtension(e.SuggestedFileName))
+        {
+            var confirmed = _dialogService.ConfirmDangerousDownload(e.SuggestedFileName, e.Uri);
+            if (!confirmed)
+            {
+                e.Cancel = true;
+                StatusText = $"Blocked dangerous download: {e.SuggestedFileName}";
+                return;
+            }
+        }
+
+        e.Handled = true;
+        var targetPath = e.TargetPath ?? Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            "Downloads",
+            e.SuggestedFileName);
+        e.TargetPath = targetPath;
+
+        var entity = await _downloadManager.RegisterDownloadAsync(
+            DefaultProfileId,
+            e.Uri,
+            targetPath,
+            e.TotalBytes,
+            isPrivate: false);
+
+        var itemVm = new DownloadItemViewModel(entity, _downloadManager, e.Handle, isPrivate: false);
+        Downloads.Insert(0, itemVm);
+        ActiveDrawer = SideDrawerKind.Downloads;
+    }
+
+    private void OnTabStateChanged(object? sender, EventArgs e) => ScheduleSessionSave();
+
+    private async Task RefreshCurrentBookmarkStateAsync()
+    {
+        var url = ActiveTab?.Model.Uri?.AbsoluteUri;
+        IsCurrentPageBookmarked = !string.IsNullOrWhiteSpace(url) &&
+                                  await _bookmarkService.IsBookmarkedAsync(DefaultProfileId, url);
+    }
+
+    private async Task RefreshBookmarksAsync()
+    {
+        var items = await _bookmarkService.SearchBookmarksAsync(DefaultProfileId, BookmarkSearchQuery);
+        Bookmarks.Clear();
+        foreach (var item in items)
+        {
+            Bookmarks.Add(item);
+        }
+    }
+
+    private async Task RefreshHistoryAsync()
+    {
+        var items = await _historyService.SearchHistoryAsync(DefaultProfileId, HistorySearchQuery);
+        HistoryEntries.Clear();
+        foreach (var item in items)
+        {
+            HistoryEntries.Add(item);
+        }
+    }
+
+    private async Task LoadExistingDownloadsAsync(CancellationToken ct)
+    {
+        var existing = await _downloadManager.GetDownloadsAsync(DefaultProfileId, ct);
+        Downloads.Clear();
+        foreach (var item in existing)
+        {
+            Downloads.Add(new DownloadItemViewModel(item, _downloadManager, handle: null, isPrivate: false));
+        }
     }
 
     private void ScheduleSessionSave()
     {
-        if (_isClosing)
-        {
-            return;
-        }
+        if (_isClosing) return;
 
         _snapshotDebounceCts?.Cancel();
         _snapshotDebounceCts?.Dispose();
@@ -450,7 +806,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 await Task.Delay(TimeSpan.FromMilliseconds(1500), cts.Token).ConfigureAwait(false);
                 var snapshots = BuildSnapshots();
                 await _sessionSnapshotService.SaveSnapshotAsync(
-                    "default",
+                    DefaultProfileId,
                     "default-ws",
                     snapshots,
                     windowBounds: null,
@@ -459,7 +815,6 @@ public sealed partial class MainWindowViewModel : ObservableObject
             }
             catch (OperationCanceledException)
             {
-                // Debounced by a newer change.
             }
         }, cts.Token);
     }
@@ -471,13 +826,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             var tab = Tabs[i];
             var url = tab.Model.Uri?.AbsoluteUri ?? "about:blank";
-            list.Add(new SessionTabSnapshot(
-                tab.Id,
-                url,
-                tab.Title,
-                i,
-                tab.IsPinned,
-                tab.IsActive));
+            list.Add(new SessionTabSnapshot(tab.Id, url, tab.Title, i, tab.IsPinned, tab.IsActive));
         }
 
         return list;

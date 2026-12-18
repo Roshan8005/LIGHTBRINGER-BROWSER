@@ -40,6 +40,7 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         Engine.SourceChanged += OnSourceChanged;
         Engine.AudioStateChanged += OnAudioStateChanged;
         Engine.NewWindowRequested += OnNewWindowRequested;
+        Engine.DownloadStarting += OnDownloadStarting;
     }
 
     public BrowserTabModel Model { get; }
@@ -47,6 +48,8 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
     public string Id => Model.Id;
 
     public event EventHandler<Uri>? OpenNewTabRequested;
+    public event EventHandler<DownloadRequestEventArgs>? DownloadRequested;
+    public event EventHandler<Uri>? PageLoaded;
     public event EventHandler? TabStateChanged;
 
     [ObservableProperty]
@@ -75,6 +78,9 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
 
     [ObservableProperty]
     private bool _isActive;
+
+    [ObservableProperty]
+    private double _zoomFactor = 1.0;
 
     public string PinnedLabel => string.IsNullOrWhiteSpace(Title) ? "N" : Title[..1].ToUpperInvariant();
 
@@ -222,6 +228,40 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
+    public void ZoomIn() => SetZoom(ZoomFactor + 0.1);
+    public void ZoomOut() => SetZoom(ZoomFactor - 0.1);
+    public void ResetZoom() => SetZoom(1.0);
+
+    public void SetZoom(double factor)
+    {
+        var clamped = Math.Clamp(Math.Round(factor, 2), 0.25, 5.0);
+        ZoomFactor = clamped;
+        if (_isInitialized && !_disposed)
+        {
+            Engine.ZoomFactor = clamped;
+        }
+    }
+
+    public Task<int> FindInPageAsync(string query, bool forward = true)
+    {
+        if (!_isInitialized || _disposed)
+        {
+            return Task.FromResult(0);
+        }
+
+        return Engine.FindInPageAsync(query, forward);
+    }
+
+    public Task PrintAsync()
+    {
+        if (!_isInitialized || _disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        return Engine.PrintAsync();
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
@@ -237,6 +277,7 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         Engine.SourceChanged -= OnSourceChanged;
         Engine.AudioStateChanged -= OnAudioStateChanged;
         Engine.NewWindowRequested -= OnNewWindowRequested;
+        Engine.DownloadStarting -= OnDownloadStarting;
 
         await Engine.DisposeAsync();
     }
@@ -299,6 +340,10 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         }
 
         StatusText = "Done";
+        if (e.Uri is not null)
+        {
+            PageLoaded?.Invoke(this, e.Uri);
+        }
         TabStateChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -337,5 +382,10 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
             e.Handled = true;
             StatusText = $"Blocked popup to {e.Uri.Scheme}://";
         }
+    }
+
+    private void OnDownloadStarting(object? sender, DownloadRequestEventArgs e)
+    {
+        DownloadRequested?.Invoke(this, e);
     }
 }

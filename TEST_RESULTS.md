@@ -1,5 +1,17 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## Milestone M3 (`feature/m3-browsing`) — 2026-12-19
+- **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):**
+  - **Result:** `Build succeeded. 0 Warning(s), 0 Error(s)` (20.15s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **39 passed**, 0 failed (2.29s) — `SecureUriValidatorTests`, `BrowserErrorPageBuilderTests`, `TabManagerTests`, `M3BrowsingHelpersTests` (`DangerousFileClassifier`, `{searchTerms}` formatting).
+  - `Lightbringer.Integration`: **8 passed**, 0 failed (5.42s) — `LightbringerDbContextTests`, `PrivateTempSweeperTests`, `SessionSnapshotServiceTests`, `M3ServicesTests` (Bookmark CRUD/cascade/Netscape HTML round-trip + XSS/scheme filtering, History record/private-skip/range-delete, Download state transitions/private-skip, SearchEngineService preset/custom validation).
+  - `Lightbringer.UITests`: **4 passed**, 0 failed (3.06s) — `MainWindowViewModelTests` (tab lifecycle, zoom clamping, dangerous download cancellation).
+  - **Total:** **51 passed**, 0 failed.
+- **WPF Launch Verification (`Lightbringer.Desktop.exe`):**
+  - **Result:** `Launched=True MainWindowTitle='Lightbringer Browser'`, closed cleanly without crash.
+
 ## Milestone M2 (`feature/m2-tabs`) — 2026-12-19
 - **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`)
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):**

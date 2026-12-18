@@ -85,6 +85,11 @@ public partial class App : System.Windows.Application
         });
 
         services.AddSingleton<ISessionSnapshotService, SessionSnapshotService>();
+        services.AddSingleton<ISearchEngineService, SearchEngineService>();
+        services.AddSingleton<IBookmarkService, BookmarkService>();
+        services.AddSingleton<IHistoryService, HistoryService>();
+        services.AddSingleton<IDownloadManager, DownloadService>();
+        services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<IWindowService, WindowService>();
         services.AddScoped<IEntitlementService, EntitlementService>();
         services.AddScoped<AuditLogger>();

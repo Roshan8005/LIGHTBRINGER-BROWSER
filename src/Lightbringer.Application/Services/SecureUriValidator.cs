@@ -44,7 +44,7 @@ public sealed class SecureUriValidator : ISecureUriValidator
         return AllowedExternalSchemes.Contains(uri.Scheme);
     }
 
-    public static Uri NormalizeAddressInput(string rawInput, string searchUrlTemplate = "https://duckduckgo.com/?q={0}")
+    public static Uri NormalizeAddressInput(string rawInput, string searchUrlTemplate = "https://duckduckgo.com/?q={searchTerms}")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(rawInput);
         var trimmed = rawInput.Trim();
@@ -70,6 +70,9 @@ public sealed class SecureUriValidator : ISecureUriValidator
         }
 
         var encodedQuery = Uri.EscapeDataString(trimmed);
-        return new Uri(string.Format(searchUrlTemplate, encodedQuery), UriKind.Absolute);
+        var formatted = searchUrlTemplate.Contains("{searchTerms}", StringComparison.Ordinal)
+            ? searchUrlTemplate.Replace("{searchTerms}", encodedQuery, StringComparison.Ordinal)
+            : string.Format(searchUrlTemplate, encodedQuery);
+        return new Uri(formatted, UriKind.Absolute);
     }
 }
