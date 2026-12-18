@@ -10,7 +10,7 @@ public interface IUpdateCheckService
 
 public sealed class UpdateCheckService : IUpdateCheckService
 {
-    private const string DefaultReleaseRepoUrl = "https://github.com/roshankumarsah/LIGHTBRINGER-BROWSER";
+    private const string DefaultReleaseRepoUrl = "https://github.com/Roshan8005/LIGHTBRINGER-BROWSER";
 
     public async Task<string> CheckForUpdatesAsync(CancellationToken ct = default)
     {

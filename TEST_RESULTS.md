@@ -1,5 +1,22 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## Milestone M9 / OSS Launch RC (`feature/v1-oss-launch`) — 2026-12-19
+- **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`), Velopack CLI `1.2.161`
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):**
+  - **Result:** `Build succeeded. 0 Warning(s), 0 Error(s)` (24.72s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
+  - `Lightbringer.UnitTests`: **46 passed**, 0 failed (3.81s)
+  - `Lightbringer.Integration`: **24 passed**, 0 failed (11.40s)
+  - `Lightbringer.UITests`: **9 passed**, 0 failed (4.44s)
+  - **Total:** **79 passed**, 0 failed.
+- **Self-Contained Publish & Velopack Pack (`win-x64`):**
+  - `LightbringerBrowser-win-Setup.exe` (`79,285,800` bytes) — `d9060c802f70d62bc1a2b40d129a5982fae0ce2a222c7d369f09e442240a2e1e`
+  - `LightbringerBrowser-win-Portable.zip` (`71,770,679` bytes) — `fa1726d7601fcfe806fac20c351e43e9f998848eae06768a8c446769e4697cae`
+  - `LightbringerBrowser-1.0.0-full.nupkg` (`71,771,688` bytes) — `fb011b5be6bdabd23e6f33b75a9a4ce8ac1a35107a61d98c1796c9101a19ca1e`
+  - `RELEASES` (`89` bytes) — `dc9b268206ddce850aa51895118eb34331e98ae500cc6b6d4d6f3785f0c941ec`
+  - `releases.win.json` (`272` bytes) — `4804dac8eb561e16f50ccb625736ba656448d2cfbef4d35375832ea569c2af16`
+  - `assets.win.json` (`229` bytes) — `ede34213d03ad928d7c11d1066755d3345507f298ebcab400890418ec00f9d8d`
+
 ## Milestone M9 (`feature/m9-release`) — 2026-12-19
 - **Environment:** Windows 10.0.26300 (`win-x64`), .NET SDK `10.0.405` (.NET Runtime `10.0.16`), Velopack CLI `1.2.161`
 - **Vulnerability Audit (`dotnet list Lightbringer.sln package --vulnerable --include-transitive`):**

@@ -79,6 +79,7 @@ public static class BrowserErrorPageBuilder
             .hero { text-align: center; padding: 32px; }
             h1 { margin: 0 0 8px; font-size: 32px; letter-spacing: 0.04em; font-weight: 600; }
             p { margin: 0; color: #94a3b8; font-size: 15px; }
+            .footer { position: fixed; bottom: 18px; left: 0; right: 0; text-align: center; font-size: 12px; color: #64748b; }
           </style>
         </head>
         <body>
@@ -86,6 +87,7 @@ public static class BrowserErrorPageBuilder
             <h1>LIGHTBRINGER BROWSER</h1>
             <p>Enter a URL or search query in the address bar above to begin.</p>
           </div>
+          <div class="footer">Lightbringer Browser &bull; Created by Roshan Kumar Sah</div>
         </body>
         </html>
         """;

@@ -6,8 +6,9 @@
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <Authors>Roshan Kumar Sah</Authors>
     <Company>Roshan Kumar Sah</Company>
-    <Copyright>Copyright (c) 2026 Roshan Kumar Sah. All rights reserved.</Copyright>
-    <PackageLicenseExpression></PackageLicenseExpression>
+    <Copyright>Copyright (c) 2026 Roshan Kumar Sah. Licensed under Apache-2.0.</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/Roshan8005/LIGHTBRINGER-BROWSER</RepositoryUrl>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
