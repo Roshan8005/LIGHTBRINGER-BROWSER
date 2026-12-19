@@ -30,7 +30,7 @@ public partial class DownloadsPage : ContentPage
 
         await Share.Default.RequestAsync(new ShareFileRequest
         {
-            Title = item.FileName,
+            Title = Path.GetFileName(item.TargetPath),
             File = new ShareFile(item.TargetPath)
         });
     }

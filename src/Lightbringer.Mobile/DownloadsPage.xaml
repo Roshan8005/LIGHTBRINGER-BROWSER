@@ -13,7 +13,7 @@
                 <Border Margin="0,4" Padding="12" Stroke="#26406B" StrokeShape="RoundRectangle 8" BackgroundColor="#0F1E3A">
                     <Grid ColumnDefinitions="*,Auto">
                         <VerticalStackLayout Grid.Column="0">
-                            <Label Text="{Binding FileName}" TextColor="White" FontAttributes="Bold" LineBreakMode="TailTruncation" />
+                            <Label Text="{Binding TargetPath}" TextColor="White" FontAttributes="Bold" LineBreakMode="TailTruncation" />
                             <Label Text="{Binding State}" TextColor="#38BDF8" FontSize="11" />
                         </VerticalStackLayout>
                         <Button Grid.Column="1" Text="Share" Clicked="OnShareClicked" CommandParameter="{Binding}" BackgroundColor="#132A52" TextColor="White" FontSize="11" />
