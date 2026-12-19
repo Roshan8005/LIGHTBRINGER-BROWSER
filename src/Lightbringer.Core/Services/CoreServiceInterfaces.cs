@@ -36,6 +36,7 @@ public interface IBrowserPaths
     string DatabasePath { get; }
     string ProfilesRootDirectory { get; }
     string PrivateTempRootDirectory { get; }
+    string HomepageDataDirectory { get; }
 
     string GetProfileUserDataFolder(string profileId);
     string CreatePrivateTempFolder();

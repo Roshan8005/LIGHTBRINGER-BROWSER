@@ -6,4 +6,5 @@ public interface IWindowService
     void OpenPrivateWindow(Uri? initialUri = null);
     void OpenManageProfilesDialog(Func<Task> onClosedRefresh);
     void OpenControlCenterWindow();
+    void OpenAdminPanelWindow();
 }

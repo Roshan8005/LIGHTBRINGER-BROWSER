@@ -150,13 +150,16 @@ public sealed partial class TabViewModel : ObservableObject, IAsyncDisposable
         }
 
         var homepageFolder = Path.Combine(AppContext.BaseDirectory, "Assets", "Homepage");
+        Directory.CreateDirectory(_paths.HomepageDataDirectory);
         var options = new BrowserEngineOptions
         {
             UserDataFolder = _customUserDataFolder ?? _paths.GetProfileUserDataFolder(_profileId),
             IsPrivate = _isPrivate,
             AreHostObjectsAllowed = false,
             VirtualHostName = BrowserHomepageConstants.LocalHomepageHost,
-            VirtualHostFolderPath = Directory.Exists(homepageFolder) ? homepageFolder : null
+            VirtualHostFolderPath = Directory.Exists(homepageFolder) ? homepageFolder : null,
+            HomepageDataHostName = "lightbringer-data.local",
+            HomepageDataFolderPath = _paths.HomepageDataDirectory
         };
 
         await Engine.InitializeAsync(options, ct);

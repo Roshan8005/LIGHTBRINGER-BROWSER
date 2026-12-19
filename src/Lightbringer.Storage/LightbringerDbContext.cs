@@ -26,6 +26,10 @@ public sealed class LightbringerDbContext : DbContext
     public DbSet<SettingEntity> Settings => Set<SettingEntity>();
     public DbSet<FeatureFlagEntity> FeatureFlags => Set<FeatureFlagEntity>();
     public DbSet<AuditLogEntity> AuditLogs => Set<AuditLogEntity>();
+    public DbSet<AdminAuthEntity> AdminAuth => Set<AdminAuthEntity>();
+    public DbSet<AdminRecoveryCodeEntity> AdminRecoveryCodes => Set<AdminRecoveryCodeEntity>();
+    public DbSet<DailyTaskEntity> DailyTasks => Set<DailyTaskEntity>();
+    public DbSet<AdminAnnouncementEntity> AdminAnnouncements => Set<AdminAnnouncementEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -258,5 +262,99 @@ public sealed class LightbringerDbContext : DbContext
             e.Property(x => x.DetailJson).HasColumnName("detail_json");
             e.Property(x => x.CreatedUtc).HasColumnName("created_utc").IsRequired();
         });
+
+        modelBuilder.Entity<AdminAuthEntity>(e =>
+        {
+            e.ToTable("admin_auth");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.TotpSecretDpapi).HasColumnName("totp_secret_dpapi").IsRequired();
+            e.Property(x => x.Issuer).HasColumnName("issuer").HasDefaultValue("LightbringerBrowser").IsRequired();
+            e.Property(x => x.AccountName).HasColumnName("account_name").HasDefaultValue("admin").IsRequired();
+            e.Property(x => x.FailedAttempts).HasColumnName("failed_attempts").HasDefaultValue(0);
+            e.Property(x => x.LockoutUntilUtc).HasColumnName("lockout_until_utc");
+            e.Property(x => x.CreatedUtc).HasColumnName("created_utc").IsRequired();
+            e.Property(x => x.UpdatedUtc).HasColumnName("updated_utc").IsRequired();
+        });
+
+        modelBuilder.Entity<AdminRecoveryCodeEntity>(e =>
+        {
+            e.ToTable("admin_recovery_codes");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.CodeHash).HasColumnName("code_hash").IsRequired();
+            e.Property(x => x.UsedUtc).HasColumnName("used_utc");
+        });
+
+        modelBuilder.Entity<DailyTaskEntity>(e =>
+        {
+            e.ToTable("daily_tasks");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.Title).HasColumnName("title").IsRequired();
+            e.Property(x => x.Description).HasColumnName("description").IsRequired();
+            e.Property(x => x.PointsLabel).HasColumnName("points_label").IsRequired();
+            e.Property(x => x.Platform).HasColumnName("platform").IsRequired();
+            e.Property(x => x.TargetUrl).HasColumnName("target_url");
+            e.Property(x => x.RefreshDate).HasColumnName("refresh_date").IsRequired();
+            e.Property(x => x.IsEnabled).HasColumnName("is_enabled").HasDefaultValue(true);
+            e.Property(x => x.SortOrder).HasColumnName("sort_order").HasDefaultValue(0);
+            e.Property(x => x.UpdatedUtc).HasColumnName("updated_utc").IsRequired();
+        });
+
+        modelBuilder.Entity<AdminAnnouncementEntity>(e =>
+        {
+            e.ToTable("admin_announcements");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.Title).HasColumnName("title").IsRequired();
+            e.Property(x => x.Message).HasColumnName("message").IsRequired();
+            e.Property(x => x.VersionTag).HasColumnName("version_tag").IsRequired();
+            e.Property(x => x.LinkUrl).HasColumnName("link_url");
+            e.Property(x => x.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+            e.Property(x => x.CreatedUtc).HasColumnName("created_utc").IsRequired();
+        });
+    }
+
+    public void EnsureAdminSchemaUpgraded()
+    {
+        Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS admin_auth (
+                id INTEGER NOT NULL PRIMARY KEY,
+                totp_secret_dpapi TEXT NOT NULL,
+                issuer TEXT NOT NULL DEFAULT 'LightbringerBrowser',
+                account_name TEXT NOT NULL DEFAULT 'admin',
+                failed_attempts INTEGER NOT NULL DEFAULT 0,
+                lockout_until_utc TEXT NULL,
+                created_utc TEXT NOT NULL,
+                updated_utc TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS admin_recovery_codes (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                code_hash TEXT NOT NULL,
+                used_utc TEXT NULL
+            );
+            CREATE TABLE IF NOT EXISTS daily_tasks (
+                id TEXT NOT NULL PRIMARY KEY,
+                title TEXT NOT NULL,
+                description TEXT NOT NULL,
+                points_label TEXT NOT NULL,
+                platform TEXT NOT NULL,
+                target_url TEXT NULL,
+                refresh_date TEXT NOT NULL,
+                is_enabled INTEGER NOT NULL DEFAULT 1,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                updated_utc TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS admin_announcements (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                version_tag TEXT NOT NULL,
+                link_url TEXT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                created_utc TEXT NOT NULL
+            );
+            """);
     }
 }

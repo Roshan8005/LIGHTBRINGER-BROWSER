@@ -109,6 +109,16 @@ public sealed class WebView2BrowserEngine : IBrowserEngine
                 CoreWebView2HostResourceAccessKind.DenyCors);
         }
 
+        if (!string.IsNullOrWhiteSpace(options.HomepageDataHostName) &&
+            !string.IsNullOrWhiteSpace(options.HomepageDataFolderPath) &&
+            Directory.Exists(options.HomepageDataFolderPath))
+        {
+            core.SetVirtualHostNameToFolderMapping(
+                options.HomepageDataHostName,
+                options.HomepageDataFolderPath,
+                CoreWebView2HostResourceAccessKind.Allow);
+        }
+
         if (!string.IsNullOrWhiteSpace(options.UserAgent))
         {
             core.Settings.UserAgent = options.UserAgent;
