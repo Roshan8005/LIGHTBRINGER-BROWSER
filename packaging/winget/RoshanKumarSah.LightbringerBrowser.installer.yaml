@@ -1,11 +1,11 @@
-# WinGet Installer Manifest — Lightbringer Browser v1.0.0
+# WinGet Installer Manifest — Lightbringer Browser v1.0.1
 PackageIdentifier: RoshanKumarSah.LightbringerBrowser
-PackageVersion: 1.0.0
+PackageVersion: 1.0.1
 InstallerType: exe
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/Roshan8005/LIGHTBRINGER-BROWSER/releases/download/v1.0.0/LightbringerBrowser-win-Setup.exe
-    InstallerSha256: 511CC7A6BD7FDE9927D1610BCCB2808D4947F0DCB1C93C4E0C8A5CAF41746D6D
+    InstallerUrl: https://github.com/Roshan8005/LIGHTBRINGER-BROWSER/releases/download/v1.0.1/LightbringerBrowser-win-Setup.exe
+    InstallerSha256: CFCA6F79CBB9186F49387A1F983DAE8C8ECB7BDFDBF8ECCC80FE2734275F97FD
     InstallerSwitches:
       Silent: --silent
       SilentWithProgress: --silent
