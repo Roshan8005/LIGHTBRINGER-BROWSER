@@ -7,6 +7,9 @@
   - `LightbringerBrowser-win-Setup.exe` — `645185ad6d800a0185e2c6404244de8511b37f6ed2c4169148e0da6a440e0310`
   - `LightbringerBrowser-win-Portable.zip` — `e9c8602424b0ea7d477f9590bceb0e66f64b6d6d711d982ef183c14f7f399286`
   - `LightbringerBrowser-1.0.0-full.nupkg` — `e6d9bfda1014feee7ae7ffb94b9e83390937002b0f2cbba8f6a3f4859236ea3d`
+  - `assets.win.json` — `797f98f30381dacbf54ef215d21444fb0916da160caa1da193fec8d0c8385a6a`
+  - `RELEASES` — `7c4f1cbf9ce4deba080f7b4debb321e67511767c6a8cbe69206758fe30841ce0`
+  - `releases.win.json` — `e6a9ca29a04e8b21a9d422ddd9102617ddc2df85bb15a59f7942d34508a93cf4`
 
 ## Daily Tasks Drawer (`feature/homepage-taskbar`) — 2026-12-19
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):** `Build succeeded. 0 Warning(s), 0 Error(s)` (26.01s).
