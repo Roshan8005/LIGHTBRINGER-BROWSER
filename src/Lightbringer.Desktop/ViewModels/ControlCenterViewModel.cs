@@ -21,6 +21,7 @@ public sealed partial class ControlCenterViewModel : ObservableObject
     private readonly IBrowserPaths _paths;
     private readonly LightbringerDefaults _defaults;
     private readonly IUpdateCheckService _updateCheckService;
+    private readonly IWindowService _windowService;
 
     public ControlCenterViewModel(
         IFeatureRegistry featureRegistry,
@@ -29,7 +30,8 @@ public sealed partial class ControlCenterViewModel : ObservableObject
         IEntitlementService entitlementService,
         IBrowserPaths paths,
         LightbringerDefaults defaults,
-        IUpdateCheckService updateCheckService)
+        IUpdateCheckService updateCheckService,
+        IWindowService windowService)
     {
         _featureRegistry = featureRegistry;
         _auditLogger = auditLogger;
@@ -38,7 +40,11 @@ public sealed partial class ControlCenterViewModel : ObservableObject
         _paths = paths;
         _defaults = defaults;
         _updateCheckService = updateCheckService;
+        _windowService = windowService;
     }
+
+    [RelayCommand]
+    private void OpenAdminPanel() => _windowService.OpenAdminPanelWindow();
 
     public ObservableCollection<FeatureFlagEntity> FeatureFlags { get; } = new();
     public ObservableCollection<AuditLogEntity> AuditLogs { get; } = new();

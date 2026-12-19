@@ -53,4 +53,16 @@ public sealed class WindowService : IWindowService
 
         window.Show();
     }
+
+    public void OpenAdminPanelWindow()
+    {
+        var vm = _serviceProvider.GetRequiredService<AdminPanelViewModel>();
+        var window = new AdminPanelWindow(vm);
+        if (System.Windows.Application.Current?.MainWindow is { IsVisible: true } owner)
+        {
+            window.Owner = owner;
+        }
+
+        window.Show();
+    }
 }

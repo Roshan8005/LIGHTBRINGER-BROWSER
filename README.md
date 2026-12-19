@@ -15,6 +15,7 @@ Created by **Roshan Kumar Sah** · Licensed under **Apache-2.0** (see [LICENSE](
 - **Workspaces & Tab Groups:** Organize tabs across workspaces with horizontal or vertical tab strips and 2-pane split-screen browsing.
 - **Essential Browsing:** Configurable search engines (DuckDuckGo, Google, Bing, Brave, custom `{searchTerms}`), Netscape HTML bookmark import/export, history search & range delete, download manager with dangerous-extension confirmation and `Zone.Identifier` preservation.
 - **Stability & Performance:** Unclean-exit crash recovery with lazy tab restore, idle background tab suspension, and pre-migration SQLite backups.
+- **LIGHTBRINGER GLOBAL Homepage & Daily Tasks Drawer:** Offline-ready cosmic start page (`https://lightbringer.local/index.html` via virtual host mapping), customizable shortcuts, **Our Vision** modal, and a collapsible left-edge drawer featuring **Daily Tasks (10)** with a **Daily Refresh** countdown, platform filter chips, and **Connected Platforms** (public `https://` links stored locally per profile; zero passwords/tokens).
 - **Control Center:** Read-only diagnostics, feature registry with 1-click rollback, and append-only audit logs.
 
 ## Screenshots
