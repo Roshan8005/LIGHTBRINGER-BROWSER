@@ -53,4 +53,4 @@ jobs:
       - name: Install MAUI iOS Workload
         run: dotnet workload install maui-ios
       - name: Build iOS Target (Release, unsigned)
-        run: dotnet build src/Lightbringer.Mobile/Lightbringer.Mobile.csproj -c Release -f net10.0-ios
+        run: dotnet build src/Lightbringer.Mobile/Lightbringer.Mobile.csproj -c Release -f net10.0-ios -p:TargetFrameworks=net10.0-ios
