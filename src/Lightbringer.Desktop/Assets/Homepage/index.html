@@ -64,15 +64,47 @@
       </button>
     </div>
 
-    <div class="tasks-progress-track" aria-hidden="true">
-      <div id="tasksProgressFill" class="tasks-progress-fill" style="width: 0%;"></div>
+    <!-- 2-Tab Drawer Switcher -->
+    <div class="drawer-tabs" role="tablist">
+      <button type="button" class="drawer-tab active" data-drawer-tab="tasks" role="tab" aria-selected="true">Daily Tasks (10)</button>
+      <button type="button" class="drawer-tab" data-drawer-tab="platforms" role="tab" aria-selected="false">Platforms</button>
     </div>
 
-    <div class="tasks-disclaimer">
-      <strong>Preview Mode</strong> — Real LBG rewards, server verification, ad tasks, and withdrawals (UPI / bank / vouchers) are planned for Phase 3. Preview points shown here have no monetary value and are stored locally.
+    <!-- Tab 1: Daily Tasks -->
+    <div id="drawerTabTasks" class="drawer-tab-panel">
+      <div class="tasks-refresh-bar">
+        <span id="dailyRefreshLabel">Daily Refresh</span>
+        <span class="feed-badge">Admin-managed daily feed (Phase 3)</span>
+      </div>
+
+      <div class="tasks-progress-track" aria-hidden="true">
+        <div id="tasksProgressFill" class="tasks-progress-fill" style="width: 0%;"></div>
+      </div>
+
+      <div class="tasks-disclaimer">
+        <strong>Preview Mode</strong> — Real LBG rewards, server verification, ad tasks, and withdrawals (UPI / bank / vouchers) are planned for Phase 3. Preview points shown here have no monetary value and are stored locally.
+      </div>
+
+      <div id="platformFilterChips" class="filter-chips" aria-label="Filter tasks by platform">
+        <button type="button" class="filter-chip active" data-filter="all">All</button>
+        <button type="button" class="filter-chip" data-filter="general">General</button>
+        <button type="button" class="filter-chip" data-filter="youtube">YouTube</button>
+        <button type="button" class="filter-chip" data-filter="facebook">Facebook</button>
+        <button type="button" class="filter-chip" data-filter="instagram">Instagram</button>
+        <button type="button" class="filter-chip" data-filter="telegram">Telegram</button>
+        <button type="button" class="filter-chip" data-filter="whatsapp">WhatsApp</button>
+      </div>
+
+      <div id="tasksList" class="tasks-list"></div>
     </div>
 
-    <div id="tasksList" class="tasks-list"></div>
+    <!-- Tab 2: Connected Platforms -->
+    <div id="drawerTabPlatforms" class="drawer-tab-panel hidden">
+      <div class="tasks-disclaimer">
+        <strong>Preview:</strong> Saves your public handle/link locally in this profile. Official OAuth verification for task rewards will be added in Phase 3.
+      </div>
+      <div id="platformsList" class="tasks-list"></div>
+    </div>
   </aside>
 
   <div class="page-shell">
@@ -298,6 +330,28 @@
         <div class="modal-actions">
           <button type="button" id="cancelShortcutBtn" class="ghost-btn">Cancel</button>
           <button type="submit" class="primary-btn">Save Shortcut</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Connect Platform Modal -->
+  <div id="platformModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="platformModalTitle">
+    <div class="modal-card">
+      <h3 id="platformModalTitle">Connect Platform</h3>
+      <form id="platformForm">
+        <label id="platformCustomNameLabel" class="hidden">
+          Platform Name
+          <input id="platformCustomName" type="text" placeholder="e.g. Discord" maxlength="24" />
+        </label>
+        <label>
+          Public Profile / Channel URL (https:// only)
+          <input id="platformProfileUrl" type="url" placeholder="https://youtube.com/@yourhandle" required />
+        </label>
+        <p id="platformError" class="modal-error"></p>
+        <div class="modal-actions">
+          <button type="button" id="cancelPlatformBtn" class="ghost-btn">Cancel</button>
+          <button type="submit" class="primary-btn">Save Link</button>
         </div>
       </form>
     </div>
