@@ -1,5 +1,13 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## Daily Tasks Drawer (`feature/homepage-taskbar`) — 2026-12-19
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):** `Build succeeded. 0 Warning(s), 0 Error(s)` (26.01s).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):** **80 passed**, 0 failed (`UnitTests`: 47, `Integration`: 24, `UITests`: 9).
+- **Updated Velopack RC Artifacts (`./artifacts/releases/` & `G:\Lightbringer-v1.0.0\`):**
+  - `LightbringerBrowser-win-Setup.exe` — `7e3758cc7c77b49909174440e5e2bff1a2311f7b31622a5745afc5917ba11ff1`
+  - `LightbringerBrowser-win-Portable.zip` — `7bc67284856397c5db7ad68799ae78fde24febf2f8ff6c73b0633fc3e7deee7c`
+  - `LightbringerBrowser-1.0.0-full.nupkg` — `0e6d46edd8c4e34cc5f32fe8958ce4ed42785d4686242764f5fc19ab89283a71`
+
 ## LIGHTBRINGER GLOBAL Homepage (`feature/homepage-global`) — 2026-12-19
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):** `Build succeeded. 0 Warning(s), 0 Error(s)` (18.18s).
 - **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build --verbosity normal`):**
