@@ -38,18 +38,21 @@ public sealed class ThemePreferenceService : IThemePreferenceService
             return mode;
         }
 
-        try
+        if (OperatingSystem.IsWindows())
         {
-            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-            var value = key?.GetValue("AppsUseLightTheme");
-            if (value is int intVal)
+            try
             {
-                return intVal == 1 ? ThemeMode.Light : ThemeMode.Dark;
+                using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+                var value = key?.GetValue("AppsUseLightTheme");
+                if (value is int intVal)
+                {
+                    return intVal == 1 ? ThemeMode.Light : ThemeMode.Dark;
+                }
             }
-        }
-        catch
-        {
-            // Graceful fallback to Dark on restricted or non-standard environments.
+            catch
+            {
+                // Graceful fallback to Dark on restricted or non-standard environments.
+            }
         }
 
         return ThemeMode.Dark;

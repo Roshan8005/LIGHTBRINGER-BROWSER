@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Lightbringer.Mobile.AdminPage"
+             Title="Admin Panel (TOTP)"
+             BackgroundColor="{StaticResource PageBackground}">
+    <ScrollView Padding="16">
+        <VerticalStackLayout Spacing="16">
+            <!-- STATE A: FIRST-TIME SETUP -->
+            <VerticalStackLayout x:Name="SetupView" IsVisible="False" Spacing="12">
+                <Label Text="First-Time Google Authenticator Setup" FontSize="18" FontAttributes="Bold" TextColor="#38BDF8" />
+                <Label Text="Scan this offline QR code with Google Authenticator. Secrets are encrypted in Android Keystore / iOS Keychain." FontSize="12" TextColor="#94A3B8" />
+                <Border BackgroundColor="White" Padding="10" StrokeShape="RoundRectangle 8" HorizontalOptions="Center">
+                    <Image x:Name="SetupQrImage" WidthRequest="200" HeightRequest="200" />
+                </Border>
+                <Label x:Name="SetupKeyLabel" FontFamily="Courier" FontSize="12" TextColor="White" HorizontalTextAlignment="Center" />
+                <Button Text="Copy Setup Key" Clicked="OnCopySetupKeyClicked" BackgroundColor="#132A52" TextColor="White" />
+                <Label Text="8 Single-Use Recovery Codes:" FontAttributes="Bold" TextColor="White" />
+                <Label x:Name="RecoveryCodesLabel" FontFamily="Courier" FontSize="13" TextColor="#E2E8F0" />
+                <Button Text="Copy Recovery Codes" Clicked="OnCopyRecoveryClicked" BackgroundColor="#132A52" TextColor="White" />
+                <HorizontalStackLayout Spacing="8">
+                    <CheckBox x:Name="SavedCodesCheckBox" Color="#38BDF8" />
+                    <Label Text="I have saved my recovery codes" TextColor="White" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <Entry x:Name="SetupCodeEntry" Placeholder="Enter 6-digit TOTP code" Keyboard="Numeric" MaxLength="6" TextColor="White" PlaceholderColor="#64748B" />
+                <Button Text="Verify &amp; Activate" Clicked="OnActivateSetupClicked" BackgroundColor="#38BDF8" TextColor="#041124" FontAttributes="Bold" />
+                <Label x:Name="SetupErrorLabel" TextColor="#F59E0B" FontSize="12" />
+            </VerticalStackLayout>
+
+            <!-- STATE B: LOGIN GATE -->
+            <VerticalStackLayout x:Name="LoginView" IsVisible="False" Spacing="12">
+                <Label Text="Admin Panel Locked" FontSize="18" FontAttributes="Bold" TextColor="#38BDF8" />
+                <Label Text="Enter your 6-digit Google Authenticator code (or a recovery code)." FontSize="12" TextColor="#94A3B8" />
+                <Entry x:Name="LoginCodeEntry" Placeholder="6-digit code or recovery code" TextColor="White" PlaceholderColor="#64748B" ReturnType="Done" Completed="OnUnlockClicked" />
+                <Button Text="Unlock Admin Panel" Clicked="OnUnlockClicked" BackgroundColor="#38BDF8" TextColor="#041124" FontAttributes="Bold" />
+                <Button x:Name="RecoveryToggleButton" Text="Use a recovery code" Clicked="OnToggleRecoveryModeClicked" BackgroundColor="Transparent" TextColor="#38BDF8" HorizontalOptions="Start" />
+                <Label x:Name="LoginErrorLabel" TextColor="#F59E0B" FontSize="12" />
+            </VerticalStackLayout>
+
+            <!-- STATE C: AUTHENTICATED DASHBOARD -->
+            <VerticalStackLayout x:Name="DashboardView" IsVisible="False" Spacing="14">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Grid.Column="0" Text="Admin Dashboard" FontSize="18" FontAttributes="Bold" TextColor="#38BDF8" VerticalOptions="Center" />
+                    <Button Grid.Column="1" Text="Lock Now" Clicked="OnLockNowClicked" BackgroundColor="#1E293B" TextColor="White" />
+                </Grid>
+                <Label Text="Daily Tasks" FontSize="15" FontAttributes="Bold" TextColor="White" />
+                <CollectionView x:Name="TasksCollection" HeightRequest="320">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,4" Padding="10" Stroke="#26406B" StrokeShape="RoundRectangle 8" BackgroundColor="#0F1E3A">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <VerticalStackLayout Grid.Column="0">
+                                        <Label Text="{Binding Title}" TextColor="White" FontAttributes="Bold" FontSize="13" />
+                                        <Label Text="{Binding Platform}" TextColor="#94A3B8" FontSize="11" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1" Text="Toggle" Clicked="OnToggleTaskClicked" CommandParameter="{Binding}" BackgroundColor="#132A52" TextColor="#38BDF8" FontSize="11" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

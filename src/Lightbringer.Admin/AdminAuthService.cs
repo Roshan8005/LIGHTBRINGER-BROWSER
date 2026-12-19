@@ -10,8 +10,32 @@ using QRCoder;
 
 namespace Lightbringer.Admin;
 
+#if WINDOWS
 /// <summary>
-/// TOTP-based Admin Panel authentication service with DPAPI secret encryption,
+/// Windows DPAPI secret protector scoped to the current Windows user.
+/// </summary>
+public sealed class DpapiSecretProtector : ISecretProtector
+{
+    public string Protect(string plaintext)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(plaintext);
+        var plainBytes = Encoding.UTF8.GetBytes(plaintext.Trim());
+        var protectedBytes = ProtectedData.Protect(plainBytes, optionalEntropy: null, DataProtectionScope.CurrentUser);
+        return Convert.ToBase64String(protectedBytes);
+    }
+
+    public string Unprotect(string protectedData)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(protectedData);
+        var protectedBytes = Convert.FromBase64String(protectedData);
+        var plainBytes = ProtectedData.Unprotect(protectedBytes, optionalEntropy: null, DataProtectionScope.CurrentUser);
+        return Encoding.UTF8.GetString(plainBytes);
+    }
+}
+#endif
+
+/// <summary>
+/// TOTP-based Admin Panel authentication service with pluggable secret protection,
 /// offline QR code generation, salted PBKDF2 recovery codes, and 5-strike lockout.
 /// </summary>
 public sealed class AdminAuthService : IAdminAuthService
@@ -29,6 +53,7 @@ public sealed class AdminAuthService : IAdminAuthService
 
     private readonly IDbContextFactory<LightbringerDbContext> _dbFactory;
     private readonly IAuditLogger _auditLogger;
+    private readonly ISecretProtector _secretProtector;
     private readonly TimeProvider _timeProvider;
 
     private bool _isSessionUnlocked;
@@ -37,11 +62,17 @@ public sealed class AdminAuthService : IAdminAuthService
     public AdminAuthService(
         IDbContextFactory<LightbringerDbContext> dbFactory,
         IAuditLogger auditLogger,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ISecretProtector? secretProtector = null)
     {
         _dbFactory = dbFactory;
         _auditLogger = auditLogger;
         _timeProvider = timeProvider ?? TimeProvider.System;
+#if WINDOWS
+        _secretProtector = secretProtector ?? new DpapiSecretProtector();
+#else
+        _secretProtector = secretProtector ?? throw new InvalidOperationException("An ISecretProtector implementation must be registered on non-Windows platforms.");
+#endif
     }
 
     public bool IsSessionUnlocked
@@ -132,21 +163,13 @@ public sealed class AdminAuthService : IAdminAuthService
         }
     }
 
+#if WINDOWS
     public static string ProtectSecret(string base32Secret)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(base32Secret);
-        var plainBytes = Encoding.UTF8.GetBytes(base32Secret.Trim());
-        var protectedBytes = ProtectedData.Protect(plainBytes, optionalEntropy: null, DataProtectionScope.CurrentUser);
-        return Convert.ToBase64String(protectedBytes);
-    }
+        => new DpapiSecretProtector().Protect(base32Secret);
 
     public static string UnprotectSecret(string protectedBase64)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(protectedBase64);
-        var protectedBytes = Convert.FromBase64String(protectedBase64);
-        var plainBytes = ProtectedData.Unprotect(protectedBytes, optionalEntropy: null, DataProtectionScope.CurrentUser);
-        return Encoding.UTF8.GetString(plainBytes);
-    }
+        => new DpapiSecretProtector().Unprotect(protectedBase64);
+#endif
 
     public static string HashRecoveryCode(string code)
     {
@@ -204,7 +227,7 @@ public sealed class AdminAuthService : IAdminAuthService
         }
 
         var now = _timeProvider.GetUtcNow().ToString("O");
-        var protectedSecret = ProtectSecret(challenge.Base32Secret);
+        var protectedSecret = _secretProtector.Protect(challenge.Base32Secret);
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
         db.AdminAuth.Add(new AdminAuthEntity
@@ -273,7 +296,7 @@ public sealed class AdminAuthService : IAdminAuthService
         string secret;
         try
         {
-            secret = UnprotectSecret(auth.TotpSecretDpapi);
+            secret = _secretProtector.Unprotect(auth.TotpSecretDpapi);
         }
         catch
         {
@@ -357,7 +380,7 @@ public sealed class AdminAuthService : IAdminAuthService
             return null;
         }
 
-        var secret = UnprotectSecret(auth.TotpSecretDpapi);
+        var secret = _secretProtector.Unprotect(auth.TotpSecretDpapi);
         if (!VerifyTotpCode(secret, currentTotpCode, now))
         {
             await _auditLogger.LogAsync(DefaultAccountName, "admin.login_fail", "admin_recovery_codes", JsonSerializer.Serialize(new { reason = "regenerate_invalid_totp" }), ct).ConfigureAwait(false);
@@ -402,7 +425,7 @@ public sealed class AdminAuthService : IAdminAuthService
             return new AdminAuthResult(false, "Admin TOTP is not configured.");
         }
 
-        var currentSecret = UnprotectSecret(auth.TotpSecretDpapi);
+        var currentSecret = _secretProtector.Unprotect(auth.TotpSecretDpapi);
         if (!VerifyTotpCode(currentSecret, currentTotpCode, now))
         {
             await _auditLogger.LogAsync(DefaultAccountName, "admin.login_fail", "admin_auth", JsonSerializer.Serialize(new { reason = "rebind_invalid_current_totp" }), ct).ConfigureAwait(false);
@@ -414,7 +437,7 @@ public sealed class AdminAuthService : IAdminAuthService
             return new AdminAuthResult(false, "New 6-digit TOTP code is invalid.");
         }
 
-        auth.TotpSecretDpapi = ProtectSecret(newChallenge.Base32Secret);
+        auth.TotpSecretDpapi = _secretProtector.Protect(newChallenge.Base32Secret);
         auth.FailedAttempts = 0;
         auth.LockoutUntilUtc = null;
         auth.UpdatedUtc = now.ToString("O");
