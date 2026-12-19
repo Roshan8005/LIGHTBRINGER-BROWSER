@@ -28,6 +28,7 @@ public interface ISessionSnapshotService
         bool isCleanExit,
         CancellationToken ct = default);
 
+    Task MarkSessionStartedAsync(string profileId, string workspaceId, CancellationToken ct = default);
     Task<SessionRecoveryInfo?> GetUncleanExitRecoveryAsync(string profileId, CancellationToken ct = default);
     Task MarkCleanExitAsync(string profileId, CancellationToken ct = default);
 }

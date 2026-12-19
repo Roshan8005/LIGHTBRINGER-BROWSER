@@ -1,5 +1,21 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## v1.0.1 Performance, Crash-Recovery & Dependency Fixes (`feature/v1.0.1-fixes`) — 2026-12-20
+- **Release Build (`dotnet build Lightbringer.sln -c Release`):** `Build succeeded. 0 Warning(s), 0 Error(s)` (`26.64s`).
+- **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build`):** **91 passed**, 0 failed (`UnitTests`: 56, `Integration`: 26, `UITests`: 9).
+- **Live Performance & Crash Benchmark (`Lightbringer.Desktop.exe` v1.0.1 vs `64b23a3`):**
+  - **Cold Startup (`MainWindowHandle` ready):** `3021 ms` (was `7259 ms`)
+  - **Warm Relaunch:** `2439 ms` (was `3140 ms`)
+  - **Idle RAM:** `170.4 MB` Working Set / `68.9 MB` Private (was `181.9 MB` / `78.1 MB`)
+  - **Kill-Process 3s Post-Launch:** `is_clean_exit = 0` (was `1`), `GracefulExit = True`
+- **Velopack `v1.0.1` Artifacts (`./artifacts/releases-v101/` & `G:\Lightbringer-v1.0.1\`):**
+  - `LightbringerBrowser-win-Setup.exe` — `7f51c122ff7b0cf046855b339b80004418e97092f15edff66650ea68a968176a`
+  - `LightbringerBrowser-win-Portable.zip` — `6e84cfa76f2fbc8bc85165a75b625e0bf24412527e9733a66399a0977d4988ad`
+  - `LightbringerBrowser-1.0.1-full.nupkg` — `be45e31abf79665b0ed3bdb6a6a01a8183b8b554bc86a30fa6b36b77d48600fe`
+  - `assets.win.json` — `32102869f7e91025adaca1db095248f167ece685cb56f4701a718897762d79c8`
+  - `RELEASES` — `83b5b3e9da1e3064592b3f76057ad1d0a2894ab31d789a24ed2255337a213e2a`
+  - `releases.win.json` — `7a9e889b16e0ca6af65d10049920fbbc3417a3a9ea9cd6382b5fa76d99273f52`
+
 ## TOTP Admin Panel (`feature/admin-panel-totp`) — 2026-12-19
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):** `Build succeeded. 0 Warning(s), 0 Error(s)` (15.84s).
 - **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build`):** **86 passed**, 0 failed (`UnitTests`: 52, `Integration`: 25, `UITests`: 9).

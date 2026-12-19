@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using Microsoft.Extensions.Logging;
 using Lightbringer.Admin;
 using Lightbringer.Application.Services;
 using Lightbringer.Application.Tabs;
@@ -59,20 +60,32 @@ public partial class App : System.Windows.Application
         using (var db = dbFactory.CreateDbContext())
         {
             db.Database.EnsureCreated();
-            db.EnsureAdminSchemaUpgraded();
         }
-
-        var featureRegistry = _serviceProvider.GetRequiredService<IFeatureRegistry>();
-        featureRegistry.EnsureSeededAsync().GetAwaiter().GetResult();
-
-        var dailyTaskAdmin = _serviceProvider.GetRequiredService<IDailyTaskAdminService>();
-        dailyTaskAdmin.EnsureSeededAsync().GetAwaiter().GetResult();
-
-        var taskFeedService = _serviceProvider.GetRequiredService<IDailyTaskFeedService>();
-        _ = Task.Run(() => taskFeedService.RefreshFeedAsync());
 
         var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
         mainWindow.Show();
+
+        var sp = _serviceProvider;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                using (var bgDb = await dbFactory.CreateDbContextAsync().ConfigureAwait(false))
+                {
+                    bgDb.EnsureAdminSchemaUpgraded();
+                }
+
+                await sp.GetRequiredService<IFeatureRegistry>().EnsureSeededAsync().ConfigureAwait(false);
+                await sp.GetRequiredService<IDailyTaskAdminService>().EnsureSeededAsync().ConfigureAwait(false);
+                await sp.GetRequiredService<IDailyTaskFeedService>().RefreshFeedAsync().ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                sp.GetService<ILoggerFactory>()
+                    ?.CreateLogger("Startup")
+                    ?.LogWarning(ex, "Background startup initialization encountered a non-fatal error.");
+            }
+        });
     }
 
     protected override void OnExit(ExitEventArgs e)

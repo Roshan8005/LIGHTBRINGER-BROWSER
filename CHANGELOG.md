@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.1] — 2026-12-20 (Performance, Crash-Recovery & Remote Feed Parity)
+
+- **Startup Latency Optimization:** Moved `EnsureAdminSchemaUpgraded()`, `FeatureRegistryService.EnsureSeededAsync()`, `DailyTaskAdminService.EnsureSeededAsync()`, and `DailyTaskFeedService.RefreshFeedAsync()` off the UI thread after `MainWindow.Show()`, reducing cold startup from `7259 ms` to `3021 ms`.
+- **Immediate Crash-Recovery Marker:** Added `ISessionSnapshotService.MarkSessionStartedAsync()` on launch to mark `is_clean_exit = 0` immediately instead of waiting for the debounced snapshot timer.
+- **Remote Daily Tasks Feed & Mobile Foundation:** Includes `DailyTaskFeedService` (`https://raw.githubusercontent.com/Roshan8005/LIGHTBRINGER-BROWSER/main/docs/tasks-feed.json`), `Lightbringer.Mobile` (`.NET MAUI` Android & iOS foundation), and `QRCoder` `1.10.0`.
+
 ## [1.0.0] — 2026-12-19 (Phase 1 Release Candidate)
 
 ### Highlights (Milestones M0–M9)

@@ -133,6 +133,9 @@ public sealed class MainWindowViewModelTests
             LastIsCleanExit = isCleanExit;
             return Task.CompletedTask;
         }
+        public Task MarkSessionStartedAsync(string profileId, string workspaceId, CancellationToken ct = default)
+            => Task.CompletedTask;
+
         public Task<SessionRecoveryInfo?> GetUncleanExitRecoveryAsync(string profileId, CancellationToken ct = default) =>
             Task.FromResult(PendingRecovery);
         public Task MarkCleanExitAsync(string profileId, CancellationToken ct = default)

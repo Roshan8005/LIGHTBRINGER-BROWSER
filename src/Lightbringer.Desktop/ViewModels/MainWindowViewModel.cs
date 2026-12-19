@@ -318,6 +318,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             CrashRecoveryMessage = $"Lightbringer closed unexpectedly with {_pendingRecovery.Tabs.Count} tab(s) open.";
         }
 
+        await _sessionSnapshotService.MarkSessionStartedAsync(ActiveProfileId, ActiveWorkspaceId, ct);
         await CreateAndActivateTabAsync(initialUri, ct);
         StartIdleSuspensionLoop();
     }
