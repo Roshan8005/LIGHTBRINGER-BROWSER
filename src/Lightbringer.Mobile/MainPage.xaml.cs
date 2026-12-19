@@ -11,18 +11,28 @@ public partial class MainPage : ContentPage
         public Guid Id { get; init; } = Guid.NewGuid();
         public string Title { get; set; } = "Lightbringer Global";
         public string Url { get; set; } = "about:homepage";
+        public bool IsPrivate { get; init; }
+        public string DisplayTitle => IsPrivate ? $"[Private] {Title}" : Title;
     }
 
     private readonly ISecureUriValidator _uriValidator;
+    private readonly IHistoryService _historyService;
+    private readonly IProfileService _profileService;
     private readonly IServiceProvider _services;
     private readonly ObservableCollection<MobileTabItem> _tabs = [];
     private MobileTabItem? _activeTab;
     private string? _localHomepageFilePath;
 
-    public MainPage(ISecureUriValidator uriValidator, IServiceProvider services)
+    public MainPage(
+        ISecureUriValidator uriValidator,
+        IHistoryService historyService,
+        IProfileService profileService,
+        IServiceProvider services)
     {
         InitializeComponent();
         _uriValidator = uriValidator;
+        _historyService = historyService;
+        _profileService = profileService;
         _services = services;
         TabsCollection.ItemsSource = _tabs;
         Loaded += OnPageLoaded;
@@ -35,8 +45,9 @@ public partial class MainPage : ContentPage
             return;
         }
 
+        await _profileService.EnsureDefaultProfileAsync();
         _localHomepageFilePath = await PrepareHomepageAssetsAsync();
-        OpenNewTab("about:homepage");
+        OpenNewTab("about:homepage", isPrivate: false);
     }
 
     private static async Task<string> PrepareHomepageAssetsAsync()
@@ -56,9 +67,14 @@ public partial class MainPage : ContentPage
         return Path.Combine(dir, "index.html");
     }
 
-    private void OpenNewTab(string url)
+    private void OpenNewTab(string url, bool isPrivate)
     {
-        var tab = new MobileTabItem { Url = url, Title = "Lightbringer Global" };
+        var tab = new MobileTabItem
+        {
+            Url = url,
+            Title = isPrivate ? "Private Tab" : "Lightbringer Global",
+            IsPrivate = isPrivate
+        };
         _tabs.Add(tab);
         ActivateTab(tab);
     }
@@ -68,6 +84,8 @@ public partial class MainPage : ContentPage
         _activeTab = tab;
         TabsButton.Text = _tabs.Count.ToString();
         TabsOverlay.IsVisible = false;
+        PrivateBadge.IsVisible = tab.IsPrivate;
+        TopBar.BackgroundColor = tab.IsPrivate ? Color.FromArgb("#3B1D6E") : Color.FromArgb("#08162E");
 
         if (tab.Url == "about:homepage" && _localHomepageFilePath is not null)
         {
@@ -79,6 +97,24 @@ public partial class MainPage : ContentPage
             AddressEntry.Text = tab.Url;
             BrowserWebView.Source = new UrlWebViewSource { Url = tab.Url };
         }
+    }
+
+    private void NavigateActiveTabTo(string rawUrl)
+    {
+        var target = ResolveInputToUri(rawUrl);
+        if (!_uriValidator.IsAllowedNavigationUri(target))
+        {
+            StatusLabel.Text = $"Blocked unsafe URI scheme: {target.Scheme}";
+            return;
+        }
+
+        if (_activeTab is not null)
+        {
+            _activeTab.Url = target.AbsoluteUri;
+        }
+
+        AddressEntry.Text = target.AbsoluteUri;
+        BrowserWebView.Source = new UrlWebViewSource { Url = target.AbsoluteUri };
     }
 
     private void OnAddressCompleted(object? sender, EventArgs e)
@@ -100,19 +136,7 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        var target = ResolveInputToUri(input);
-        if (!_uriValidator.IsAllowedNavigationUri(target))
-        {
-            StatusLabel.Text = $"Blocked unsafe URI scheme: {target.Scheme}";
-            return;
-        }
-
-        if (_activeTab is not null)
-        {
-            _activeTab.Url = target.AbsoluteUri;
-        }
-
-        BrowserWebView.Source = new UrlWebViewSource { Url = target.AbsoluteUri };
+        NavigateActiveTabTo(input);
     }
 
     private static Uri ResolveInputToUri(string input)
@@ -137,7 +161,7 @@ public partial class MainPage : ContentPage
             _localHomepageFilePath is not null &&
             e.Url.Contains("Homepage", StringComparison.OrdinalIgnoreCase))
         {
-            StatusLabel.Text = "Loading Lightbringer Global...";
+            StatusLabel.Text = _activeTab?.IsPrivate == true ? "Private Mode — Lightbringer Global" : "Loading Lightbringer Global...";
             return;
         }
 
@@ -152,7 +176,7 @@ public partial class MainPage : ContentPage
         AddressEntry.Text = e.Url;
     }
 
-    private void OnWebViewNavigated(object? sender, WebNavigatedEventArgs e)
+    private async void OnWebViewNavigated(object? sender, WebNavigatedEventArgs e)
     {
         if (e.Result != WebNavigationResult.Success)
         {
@@ -163,11 +187,22 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        StatusLabel.Text = "Ready";
+        StatusLabel.Text = _activeTab?.IsPrivate == true ? "Private Mode (zero local history)" : "Ready";
+        var isHomepage = e.Url.Contains("Homepage", StringComparison.OrdinalIgnoreCase);
+
         if (_activeTab is not null)
         {
-            _activeTab.Url = e.Url.Contains("Homepage", StringComparison.OrdinalIgnoreCase) ? "about:homepage" : e.Url;
-            _activeTab.Title = _activeTab.Url == "about:homepage" ? "Lightbringer Global" : e.Url;
+            _activeTab.Url = isHomepage ? "about:homepage" : e.Url;
+            _activeTab.Title = isHomepage ? "Lightbringer Global" : e.Url;
+        }
+
+        if (!isHomepage &&
+            _activeTab is not null &&
+            !_activeTab.IsPrivate &&
+            Uri.TryCreate(e.Url, UriKind.Absolute, out var visitedUri) &&
+            _uriValidator.IsAllowedNavigationUri(visitedUri))
+        {
+            await _historyService.RecordVisitAsync("default", visitedUri, _activeTab.Title, isPrivate: false);
         }
     }
 
@@ -197,7 +232,9 @@ public partial class MainPage : ContentPage
         TabsOverlay.IsVisible = !TabsOverlay.IsVisible;
     }
 
-    private void OnNewTabClicked(object? sender, EventArgs e) => OpenNewTab("about:homepage");
+    private void OnNewTabClicked(object? sender, EventArgs e) => OpenNewTab("about:homepage", isPrivate: false);
+
+    private void OnNewPrivateTabClicked(object? sender, EventArgs e) => OpenNewTab("about:homepage", isPrivate: true);
 
     private void OnTabSelected(object? sender, SelectionChangedEventArgs e)
     {
@@ -218,7 +255,7 @@ public partial class MainPage : ContentPage
         _tabs.Remove(tab);
         if (_tabs.Count == 0)
         {
-            OpenNewTab("about:homepage");
+            OpenNewTab("about:homepage", isPrivate: false);
             return;
         }
 
@@ -230,6 +267,26 @@ public partial class MainPage : ContentPage
         {
             TabsButton.Text = _tabs.Count.ToString();
         }
+    }
+
+    private async void OnOpenBookmarksClicked(object? sender, EventArgs e)
+    {
+        var page = _services.GetRequiredService<BookmarksPage>();
+        page.Configure(_activeTab?.Url, _activeTab?.Title, NavigateActiveTabTo);
+        await Navigation.PushAsync(page);
+    }
+
+    private async void OnOpenHistoryClicked(object? sender, EventArgs e)
+    {
+        var page = _services.GetRequiredService<HistoryPage>();
+        page.Configure(NavigateActiveTabTo);
+        await Navigation.PushAsync(page);
+    }
+
+    private async void OnOpenDownloadsClicked(object? sender, EventArgs e)
+    {
+        var page = _services.GetRequiredService<DownloadsPage>();
+        await Navigation.PushAsync(page);
     }
 
     private async void OnOpenAdminClicked(object? sender, EventArgs e)
