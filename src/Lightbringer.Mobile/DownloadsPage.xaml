@@ -3,8 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              x:Class="Lightbringer.Mobile.DownloadsPage"
              Title="Downloads"
+             Padding="14"
              BackgroundColor="{StaticResource PageBackground}">
-    <CollectionView Padding="14" x:Name="DownloadsCollection">
+    <CollectionView x:Name="DownloadsCollection">
         <CollectionView.EmptyView>
             <Label Text="No downloads yet." TextColor="#94A3B8" HorizontalOptions="Center" VerticalOptions="Center" />
         </CollectionView.EmptyView>
