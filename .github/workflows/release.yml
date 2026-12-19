@@ -35,9 +35,9 @@ jobs:
       - name: Generate SHA-256 Checksums
         shell: pwsh
         run: |
-          Get-FileHash ./releases/* -Algorithm SHA256 |
-            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
-            Out-File ./releases/SHA256SUMS.txt -Encoding ascii
+          Get-ChildItem ./releases -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | Sort-Object Name |
+            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
+            Set-Content ./releases/SHA256SUMS.txt -Encoding ascii
       - name: Create Draft GitHub Release (Founder Reviews Before Publishing)
         uses: softprops/action-gh-release@v2
         with:

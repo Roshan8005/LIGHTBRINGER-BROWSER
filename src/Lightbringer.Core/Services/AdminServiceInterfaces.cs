@@ -76,3 +76,9 @@ public interface IDailyTaskFeedService
 {
     Task<bool> RefreshFeedAsync(CancellationToken ct = default);
 }
+
+public interface ISecretProtector
+{
+    string Protect(string plaintext);
+    string Unprotect(string protectedData);
+}

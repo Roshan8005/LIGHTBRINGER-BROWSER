@@ -18,6 +18,60 @@ public sealed class SessionSnapshotService : ISessionSnapshotService
         _paths = paths;
     }
 
+    public async Task MarkSessionStartedAsync(string profileId, string workspaceId, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(profileId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(workspaceId);
+
+        await using var db = await _dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        var now = DateTimeOffset.UtcNow.ToString("O");
+
+        if (!await db.Profiles.AnyAsync(p => p.Id == profileId, ct).ConfigureAwait(false))
+        {
+            db.Profiles.Add(new ProfileEntity
+            {
+                Id = profileId,
+                Name = "Default",
+                DataFolder = _paths.GetProfileUserDataFolder(profileId),
+                IsDefault = profileId == "default",
+                CreatedUtc = now,
+                UpdatedUtc = now
+            });
+        }
+
+        if (!await db.Workspaces.AnyAsync(w => w.Id == workspaceId, ct).ConfigureAwait(false))
+        {
+            db.Workspaces.Add(new WorkspaceEntity
+            {
+                Id = workspaceId,
+                ProfileId = profileId,
+                Name = "Default Workspace",
+                SortOrder = 0,
+                CreatedUtc = now
+            });
+        }
+
+        var sessionId = $"session-{profileId}";
+        var existingSession = await db.Sessions.FirstOrDefaultAsync(s => s.Id == sessionId, ct).ConfigureAwait(false);
+        if (existingSession is null)
+        {
+            db.Sessions.Add(new SessionEntity
+            {
+                Id = sessionId,
+                ProfileId = profileId,
+                SavedUtc = now,
+                IsCleanExit = false
+            });
+        }
+        else
+        {
+            existingSession.IsCleanExit = false;
+            existingSession.SavedUtc = now;
+        }
+
+        await db.SaveChangesAsync(ct).ConfigureAwait(false);
+    }
+
     public async Task SaveSnapshotAsync(
         string profileId,
         string workspaceId,

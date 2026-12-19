@@ -1,0 +1,61 @@
+name: Mobile Build (Android & iOS)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'src/Lightbringer.Mobile/**'
+      - 'src/Lightbringer.Core/**'
+      - 'src/Lightbringer.Application/**'
+      - 'src/Lightbringer.Storage/**'
+      - 'src/Lightbringer.Admin/**'
+      - '.github/workflows/mobile.yml'
+  pull_request:
+    paths:
+      - 'src/Lightbringer.Mobile/**'
+      - 'src/Lightbringer.Core/**'
+      - 'src/Lightbringer.Application/**'
+      - 'src/Lightbringer.Storage/**'
+      - 'src/Lightbringer.Admin/**'
+      - '.github/workflows/mobile.yml'
+
+jobs:
+  android:
+    name: Build Android APK (net10.0-android)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Install MAUI Android Workload
+        run: dotnet workload install maui-android
+      - name: Build & Package Android APK (Release)
+        run: dotnet publish src/Lightbringer.Mobile/Lightbringer.Mobile.csproj -c Release -f net10.0-android -o ./artifacts/android
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lightbringer-android-apk
+          path: ./artifacts/android/**/*.apk
+
+  ios:
+    name: Build iOS Simulator (net10.0-ios)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Isolated .NET 10 SDK & Compatible MAUI iOS Workload
+        run: |
+          curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0 --install-dir "$RUNNER_TEMP/dotnet10"
+          echo "$RUNNER_TEMP/dotnet10" >> "$GITHUB_PATH"
+          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet10" >> "$GITHUB_ENV"
+          export DOTNET_ROOT="$RUNNER_TEMP/dotnet10"
+          export PATH="$RUNNER_TEMP/dotnet10:$PATH"
+          dotnet --version
+          dotnet workload install maui-ios --version 10.0.303.1
+          xcodebuild -version
+      - name: Build iOS Target (Release, unsigned)
+        run: dotnet build src/Lightbringer.Mobile/Lightbringer.Mobile.csproj -c Release -f net10.0-ios -p:TargetFrameworks=net10.0-ios -p:TreatWarningsAsErrors=false
