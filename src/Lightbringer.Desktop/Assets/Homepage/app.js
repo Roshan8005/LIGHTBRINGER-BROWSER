@@ -2,6 +2,34 @@
   "use strict";
 
   const STORAGE_KEY = "lightbringer.homepage.shortcuts.v1";
+  const TASKS_STORAGE_KEY = "lightbringer.dailyTasks.preview.v1";
+
+  /**
+   * Admin-ready Daily Task JSON Schema (Phase 3 Control Center):
+   * {
+   *   id: string,
+   *   order: number (1..10),
+   *   title: string,
+   *   description: string,
+   *   category: "Explore" | "Learn" | "Connect" | "Feedback" | "Bonus",
+   *   rewardPoints: number,
+   *   targetUrl: string | null (http/https only),
+   *   verificationType: "manual_preview" | "link_visit" | "app_action",
+   *   enabled: boolean
+   * }
+   */
+  const DEFAULT_TASKS = [
+    { id: "task-1", order: 1, title: "Explore Lightbringer Global", description: "Read the Our Vision overview to see the planned global ecosystem.", category: "Explore", rewardPoints: 10, targetUrl: null, verificationType: "manual_preview", enabled: true },
+    { id: "task-2", order: 2, title: "Create a Second Profile", description: "Open Profiles in the toolbar to test isolated cookies & storage.", category: "Learn", rewardPoints: 15, targetUrl: null, verificationType: "app_action", enabled: true },
+    { id: "task-3", order: 3, title: "Try 2-Pane Split-Screen", description: "Click the Split-Screen button in the toolbar to view two tabs side-by-side.", category: "Explore", rewardPoints: 15, targetUrl: null, verificationType: "app_action", enabled: true },
+    { id: "task-4", order: 4, title: "Pin Your Favorite Tab", description: "Right-click any tab in the tab strip and choose Pin / Unpin Tab.", category: "Learn", rewardPoints: 10, targetUrl: null, verificationType: "app_action", enabled: true },
+    { id: "task-5", order: 5, title: "Customize a Quick Shortcut", description: "Click + Add Shortcut on the homepage to pin a favorite https:// site.", category: "Explore", rewardPoints: 10, targetUrl: null, verificationType: "manual_preview", enabled: true },
+    { id: "task-6", order: 6, title: "Review Site Permissions", description: "Open the Site Permissions drawer (shield icon) to inspect origin controls.", category: "Learn", rewardPoints: 10, targetUrl: null, verificationType: "app_action", enabled: true },
+    { id: "task-7", order: 7, title: "Test Vertical Tab Sidebar", description: "Toggle Horizontal / Vertical Tabs in the toolbar or Settings (Ctrl+,).", category: "Explore", rewardPoints: 10, targetUrl: null, verificationType: "app_action", enabled: true },
+    { id: "task-8", order: 8, title: "Star Lightbringer on GitHub", description: "Visit the official Apache-2.0 repository and follow project updates.", category: "Connect", rewardPoints: 20, targetUrl: "https://github.com/Roshan8005/LIGHTBRINGER-BROWSER", verificationType: "link_visit", enabled: true },
+    { id: "task-9", order: 9, title: "Share Community Feedback", description: "Open GitHub Issues or Discussions to suggest features for Phase 2/3.", category: "Feedback", rewardPoints: 15, targetUrl: "https://github.com/Roshan8005/LIGHTBRINGER-BROWSER/issues", verificationType: "link_visit", enabled: true },
+    { id: "task-10", order: 10, title: "Daily Check-In Bonus", description: "Complete your daily preview check-in on Lightbringer Browser v1.0.", category: "Bonus", rewardPoints: 25, targetUrl: null, verificationType: "manual_preview", enabled: true }
+  ];
 
   const DEFAULT_SHORTCUTS = [
     { id: "youtube", name: "YouTube", url: "https://www.youtube.com", custom: false },
@@ -270,5 +298,152 @@
     });
   });
 
+  function getTodayKey() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function loadCompletedTaskIds() {
+    const today = getTodayKey();
+    try {
+      const raw = localStorage.getItem(TASKS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.date === today && Array.isArray(parsed.completedIds)) {
+          return new Set(parsed.completedIds);
+        }
+      }
+    } catch {
+      // Fallback to empty set
+    }
+    return new Set();
+  }
+
+  function saveCompletedTaskIds(set) {
+    try {
+      localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify({
+        date: getTodayKey(),
+        completedIds: Array.from(set)
+      }));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function renderTasks() {
+    const listEl = document.getElementById("tasksList");
+    const activeTasks = DEFAULT_TASKS.filter(t => t.enabled).sort((a, b) => a.order - b.order);
+    const completed = loadCompletedTaskIds();
+
+    let completedCount = 0;
+    let totalPoints = 0;
+    listEl.innerHTML = "";
+
+    activeTasks.forEach((task) => {
+      const isDone = completed.has(task.id);
+      if (isDone) {
+        completedCount++;
+        totalPoints += task.rewardPoints;
+      }
+
+      const card = document.createElement("div");
+      card.className = isDone ? "task-card done" : "task-card";
+
+      const top = document.createElement("div");
+      top.className = "task-top";
+
+      const numTag = document.createElement("div");
+      numTag.className = "task-num-tag";
+      const numSpan = document.createElement("span");
+      numSpan.textContent = `#${task.order}`;
+      const catSpan = document.createElement("span");
+      catSpan.className = "task-category";
+      catSpan.textContent = task.category;
+      numTag.appendChild(numSpan);
+      numTag.appendChild(catSpan);
+
+      const rewardSpan = document.createElement("span");
+      rewardSpan.className = "task-reward";
+      rewardSpan.textContent = `+${task.rewardPoints} LBG`;
+
+      top.appendChild(numTag);
+      top.appendChild(rewardSpan);
+
+      const title = document.createElement("h3");
+      title.className = "task-title";
+      title.textContent = task.title;
+
+      const desc = document.createElement("p");
+      desc.className = "task-desc";
+      desc.textContent = task.description;
+
+      const actions = document.createElement("div");
+      actions.className = "task-actions";
+
+      if (task.targetUrl && isSafeHttpUrl(task.targetUrl)) {
+        const startLink = document.createElement("a");
+        startLink.className = "task-btn";
+        startLink.href = task.targetUrl;
+        startLink.textContent = "Start";
+        startLink.addEventListener("click", () => {
+          completed.add(task.id);
+          saveCompletedTaskIds(completed);
+        });
+        actions.appendChild(startLink);
+      }
+
+      const doneBtn = document.createElement("button");
+      doneBtn.type = "button";
+      doneBtn.className = isDone ? "task-btn completed" : "task-btn";
+      doneBtn.textContent = isDone ? "Completed ✓" : "Mark Preview Done";
+      doneBtn.addEventListener("click", () => {
+        if (completed.has(task.id)) {
+          completed.delete(task.id);
+        } else {
+          completed.add(task.id);
+        }
+        saveCompletedTaskIds(completed);
+        renderTasks();
+      });
+      actions.appendChild(doneBtn);
+
+      card.appendChild(top);
+      card.appendChild(title);
+      card.appendChild(desc);
+      card.appendChild(actions);
+      listEl.appendChild(card);
+    });
+
+    const total = activeTasks.length;
+    const pct = total > 0 ? Math.round((completedCount / total) * 100) : 0;
+    document.getElementById("tasksCounter").textContent = `${completedCount} / ${total} completed`;
+    document.getElementById("tasksPoints").textContent = `${totalPoints} LBG`;
+    document.getElementById("tasksEdgeBadge").textContent = `${completedCount}/${total}`;
+    document.getElementById("tasksProgressFill").style.width = `${pct}%`;
+  }
+
+  function setTasksDrawerOpen(open) {
+    const drawer = document.getElementById("tasksDrawer");
+    const toggle = document.getElementById("tasksToggleBtn");
+    drawer.classList.toggle("open", open);
+    drawer.setAttribute("aria-hidden", open ? "false" : "true");
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  document.getElementById("tasksToggleBtn").addEventListener("click", () => {
+    const isOpen = document.getElementById("tasksDrawer").classList.contains("open");
+    setTasksDrawerOpen(!isOpen);
+  });
+
+  document.getElementById("closeTasksBtn").addEventListener("click", () => setTasksDrawerOpen(false));
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      setTasksDrawerOpen(false);
+      closeInfoModal();
+      closeShortcutModal();
+    }
+  });
+
   renderShortcuts();
+  renderTasks();
 })();

@@ -35,6 +35,46 @@
     </svg>
   </div>
 
+  <!-- Left-Edge Daily Tasks Toggle -->
+  <button type="button" id="tasksToggleBtn" class="tasks-edge-toggle" aria-expanded="false" aria-controls="tasksDrawer" title="Open Daily Tasks (Preview)">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="3" />
+      <path d="M8 9l2 2 4-4" />
+      <line x1="8" y1="15" x2="16" y2="15" />
+    </svg>
+    <span class="tasks-edge-label">Tasks</span>
+    <span id="tasksEdgeBadge" class="tasks-edge-badge">0/10</span>
+  </button>
+
+  <!-- Slide-Out Daily Tasks Drawer -->
+  <aside id="tasksDrawer" class="tasks-drawer" aria-hidden="true" aria-label="Daily Tasks Preview">
+    <div class="tasks-drawer-header">
+      <div>
+        <h2>Daily Tasks <span class="preview-pill">Preview</span></h2>
+        <div class="tasks-meta">
+          <span id="tasksCounter">0 / 10 completed</span>
+          <span id="tasksPoints" class="tasks-points">0 LBG</span>
+        </div>
+      </div>
+      <button type="button" id="closeTasksBtn" class="icon-btn" aria-label="Close Daily Tasks" title="Close (Esc)">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="tasks-progress-track" aria-hidden="true">
+      <div id="tasksProgressFill" class="tasks-progress-fill" style="width: 0%;"></div>
+    </div>
+
+    <div class="tasks-disclaimer">
+      <strong>Preview Mode</strong> — Real LBG rewards, server verification, ad tasks, and withdrawals (UPI / bank / vouchers) are planned for Phase 3. Preview points shown here have no monetary value and are stored locally.
+    </div>
+
+    <div id="tasksList" class="tasks-list"></div>
+  </aside>
+
   <div class="page-shell">
     <!-- Top Navigation Bar -->
     <header class="topbar">
