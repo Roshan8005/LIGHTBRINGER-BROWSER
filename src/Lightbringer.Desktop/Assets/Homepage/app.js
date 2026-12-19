@@ -39,7 +39,7 @@
       html: `
         <p>Discover open-source bounties, engineering collaborations, grants, and future opt-in participation:</p>
         <ul class="vision-list">
-          <li><strong>Optional Ad Rewards &amp; 10 Daily Tasks:</strong> A planned opt-in rewards program where users can choose to watch sponsored ads and complete up to 10 daily tasks (curated from the Lightbringer Control Center Admin Panel) to earn <strong>LBG points</strong>.</li>
+          <li><strong>Passive Income Rewards &amp; 1,000-Member Teams:</strong> A planned opt-in passive income rewards program where up to 1,000 people can connect in a team, receive different daily tasks (curated from the Lightbringer Control Center Admin Panel), and get rewarded with <strong>LBG points</strong> for participation.</li>
           <li><strong>Flexible Withdrawal Options (Planned):</strong> Future goal to let eligible users redeem or withdraw earned value via UPI, bank transfer, vouchers, coupon codes, and other supported methods.</li>
         </ul>
         <div class="vision-disclaimer"><em>These rewards, daily tasks, LBG network, and withdrawal features are part of our planned future roadmap and are not active in Lightbringer Browser v1.0.0. All ad/reward participation will be strictly opt-in, and no income or token value is promised or guaranteed.</em></div>
@@ -55,7 +55,7 @@
         <p>Built by Roshan Kumar Sah under Apache-2.0, Lightbringer Browser is the foundation of the <strong>LIGHTBRINGER GLOBAL</strong> digital ecosystem:</p>
         <ul class="vision-list">
           <li><strong>Global Connection:</strong> Bringing people together worldwide through Lightbringer Browser to learn, collaborate, and discover opportunities.</li>
-          <li><strong>Optional Ad Rewards &amp; 10 Daily Tasks:</strong> A planned opt-in rewards program where users can choose to watch sponsored ads and complete up to 10 daily tasks (curated and published from the Lightbringer Control Center Admin Panel) to earn <strong>LBG points</strong>.</li>
+          <li><strong>Passive Income Rewards &amp; 1,000-Member Teams:</strong> A planned opt-in passive income rewards program where up to 1,000 people will be connected in a team, receive different daily tasks (curated and published from the Lightbringer Control Center Admin Panel) alongside optional sponsored ads, and get paid in <strong>LBG points</strong> / rewards for participation.</li>
           <li><strong>Future LBG Network:</strong> Long-term vision to build and connect an <strong>LBG (Lightbringer Global) digital/crypto network</strong> for points and ecosystem utility.</li>
           <li><strong>Flexible Withdrawal Options (Planned):</strong> Future goal to let eligible users redeem or withdraw earned value via UPI, bank transfer, vouchers, coupon codes, and other supported methods.</li>
           <li><strong>Admin-Managed Tasks:</strong> Tasks and reward rules will be managed transparently from the Lightbringer Control Center (Admin Panel) in a future phase.</li>
