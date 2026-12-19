@@ -75,6 +75,7 @@
         <KeyBinding Key="NumPad0" Modifiers="Ctrl" Command="{Binding ResetZoomCommand}" />
         <KeyBinding Key="P" Modifiers="Ctrl" Command="{Binding PrintCommand}" />
         <KeyBinding Key="Delete" Modifiers="Ctrl+Shift" Command="{Binding ClearBrowsingDataCommand}" />
+        <KeyBinding Key="A" Modifiers="Ctrl+Shift" Command="{Binding OpenAdminPanelCommand}" />
         <KeyBinding Key="OemComma" Modifiers="Ctrl" Command="{Binding ToggleSettingsPanelCommand}" />
         <KeyBinding Key="Escape" Command="{Binding CloseFindBarCommand}" />
     </Window.InputBindings>

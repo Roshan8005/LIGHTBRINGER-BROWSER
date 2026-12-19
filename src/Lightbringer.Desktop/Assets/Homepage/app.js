@@ -59,6 +59,38 @@
   let activeTaskFilter = "all";
   let activePlatformTargetId = null;
   let activePlatformIsNew = false;
+  let activeTasks = [...DEFAULT_TASKS];
+
+  async function loadAdminTasksFeed() {
+    try {
+      const resp = await fetch(`https://lightbringer-data.local/tasks-feed.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (data && Array.isArray(data.tasks) && data.tasks.length > 0) {
+        activeTasks = data.tasks.map((t, idx) => ({
+          id: String(t.id || `task-${idx + 1}`),
+          order: Number(t.order) || (idx + 1),
+          title: String(t.title || "Untitled Task"),
+          description: String(t.description || ""),
+          category: String(t.category || "Explore"),
+          platform: String(t.platform || "general").toLowerCase(),
+          refreshDate: String(t.refreshDate || TODAY_STR),
+          rewardPoints: Number(t.rewardPoints) || 10,
+          targetUrl: t.targetUrl && isSafeHttpUrl(t.targetUrl) ? t.targetUrl : null,
+          verificationType: String(t.verificationType || "manual_preview"),
+          enabled: t.enabled !== false
+        }));
+        const tabBtn = document.querySelector('.drawer-tab[data-tab="tasks"]');
+        if (tabBtn) {
+          const enabledCount = activeTasks.filter(t => t.enabled).length;
+          tabBtn.textContent = `Daily Tasks (${enabledCount})`;
+        }
+        renderTasks();
+      }
+    } catch {
+      // Fall back silently to DEFAULT_TASKS when feed is unavailable
+    }
+  }
 
   const DEFAULT_SHORTCUTS = [
     { id: "youtube", name: "YouTube", url: "https://www.youtube.com", custom: false },
@@ -360,7 +392,7 @@
 
   function renderTasks() {
     const listEl = document.getElementById("tasksList");
-    const allEnabled = DEFAULT_TASKS.filter(t => t.enabled).sort((a, b) => a.order - b.order);
+    const allEnabled = activeTasks.filter(t => t.enabled).sort((a, b) => a.order - b.order);
     const visibleTasks = activeTaskFilter === "all"
       ? allEnabled
       : allEnabled.filter(t => t.platform === activeTaskFilter);
@@ -653,6 +685,9 @@
     drawer.classList.toggle("open", open);
     drawer.setAttribute("aria-hidden", open ? "false" : "true");
     toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      loadAdminTasksFeed();
+    }
   }
 
   document.getElementById("tasksToggleBtn").addEventListener("click", () => {
@@ -674,6 +709,7 @@
   renderShortcuts();
   renderTasks();
   renderPlatforms();
+  loadAdminTasksFeed();
   updateRefreshCountdown();
   setInterval(updateRefreshCountdown, 1000);
 })();

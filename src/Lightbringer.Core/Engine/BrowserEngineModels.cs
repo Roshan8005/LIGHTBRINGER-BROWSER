@@ -11,6 +11,8 @@ public sealed record BrowserEngineOptions
     public string? UserAgent { get; init; }
     public string? VirtualHostName { get; init; }
     public string? VirtualHostFolderPath { get; init; }
+    public string? HomepageDataHostName { get; init; }
+    public string? HomepageDataFolderPath { get; init; }
 
     /// <summary>
     /// Must remain false for all internet origins per SECURITY.md.

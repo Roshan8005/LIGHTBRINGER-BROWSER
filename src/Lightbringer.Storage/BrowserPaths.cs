@@ -17,12 +17,14 @@ public sealed class BrowserPaths : IBrowserPaths
         DatabasePath = Path.Combine(RootDataDirectory, "lightbringer.db");
         ProfilesRootDirectory = Path.Combine(baseDir, "profiles");
         PrivateTempRootDirectory = Path.Combine(baseDir, "TempPrivate");
+        HomepageDataDirectory = Path.Combine(baseDir, "homepage-data");
     }
 
     public string RootDataDirectory { get; }
     public string DatabasePath { get; }
     public string ProfilesRootDirectory { get; }
     public string PrivateTempRootDirectory { get; }
+    public string HomepageDataDirectory { get; }
 
     public string GetProfileUserDataFolder(string profileId)
     {

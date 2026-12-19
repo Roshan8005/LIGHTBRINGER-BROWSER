@@ -59,10 +59,14 @@ public partial class App : System.Windows.Application
         using (var db = dbFactory.CreateDbContext())
         {
             db.Database.EnsureCreated();
+            db.EnsureAdminSchemaUpgraded();
         }
 
         var featureRegistry = _serviceProvider.GetRequiredService<IFeatureRegistry>();
         featureRegistry.EnsureSeededAsync().GetAwaiter().GetResult();
+
+        var dailyTaskAdmin = _serviceProvider.GetRequiredService<IDailyTaskAdminService>();
+        dailyTaskAdmin.EnsureSeededAsync().GetAwaiter().GetResult();
 
         var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
         mainWindow.Show();
@@ -110,12 +114,16 @@ public partial class App : System.Windows.Application
             new EntitlementService(sp.GetRequiredService<IDbContextFactory<LightbringerDbContext>>(), EditionTier.Free));
         services.AddSingleton<IAuditLogger, AuditLogger>();
         services.AddSingleton<IFeatureRegistry, FeatureRegistryService>();
+        services.AddSingleton<IAdminAuthService, AdminAuthService>();
+        services.AddSingleton<IDailyTaskAdminService, DailyTaskAdminService>();
+        services.AddSingleton<IAdminAnnouncementService, AdminAnnouncementService>();
 
         services.AddTransient<ITabManager, TabManager>();
         services.AddTransient<IBrowserEngine, WebView2BrowserEngine>();
         services.AddSingleton<Func<IBrowserEngine>>(sp => () => sp.GetRequiredService<IBrowserEngine>());
         services.AddTransient<ManageProfilesViewModel>();
         services.AddTransient<ControlCenterViewModel>();
+        services.AddTransient<AdminPanelViewModel>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
     }

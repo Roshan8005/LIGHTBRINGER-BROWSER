@@ -1,0 +1,357 @@
+<Window x:Class="Lightbringer.Desktop.AdminPanelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Lightbringer Admin Panel (TOTP MFA)"
+        Width="980"
+        Height="720"
+        MinWidth="780"
+        MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <!-- STATE A: FIRST-TIME TOTP SETUP -->
+        <ScrollViewer Visibility="{Binding IsSetupState, Converter={StaticResource BoolToVis}}" VerticalScrollBarVisibility="Auto">
+            <Border Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" CornerRadius="8" Padding="24" MaxWidth="760" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="ADMIN PANEL — FIRST-TIME GOOGLE AUTHENTICATOR SETUP" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                    <TextBlock Text="Scan this offline QR code with Google Authenticator (or any RFC 6238 TOTP app). Secrets are encrypted with Windows DPAPI (CurrentUser)."
+                               Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,16" />
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" />
+                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="White" CornerRadius="8" Padding="10" HorizontalAlignment="Center" VerticalAlignment="Top">
+                            <Image Source="{Binding SetupQrImage}" Width="210" Height="210" Stretch="Uniform" />
+                        </Border>
+
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Manual Setup Key (Base32)" FontWeight="SemiBold" FontSize="13" />
+                            <DockPanel Margin="0,6,0,12">
+                                <Button DockPanel.Dock="Right" Content="Copy Key" Command="{Binding CopySetupSecretCommand}" Padding="10,4" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding SetupSecretKey, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="13" Padding="8,5" />
+                            </DockPanel>
+
+                            <DockPanel Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Content="Copy All" Command="{Binding CopyAllRecoveryCodesCommand}" Padding="10,3" />
+                                <TextBlock Text="8 Single-Use Recovery Codes (shown once)" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Border Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                                <ItemsControl ItemsSource="{Binding SetupRecoveryCodes}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="2" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="13" Margin="4,2" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Border>
+
+                            <CheckBox IsChecked="{Binding HasSavedRecoveryCodes}" Content="I have saved my recovery codes in a safe place" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
+
+                            <TextBlock Text="Enter 6-Digit Code from Google Authenticator" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Verify &amp; Activate" Command="{Binding ActivateSetupCommand}" Padding="14,6" Margin="8,0,0,0" FontWeight="SemiBold" />
+                                <TextBox Text="{Binding SetupVerificationCode, UpdateSourceTrigger=PropertyChanged}" MaxLength="6" FontFamily="Consolas" FontSize="16" Padding="8,4" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding SetupError}" Foreground="#F59E0B" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+
+        <!-- STATE B: LOGIN GATE -->
+        <Border Visibility="{Binding IsLoginState, Converter={StaticResource BoolToVis}}"
+                Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="28" Width="440" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <StackPanel>
+                <TextBlock Text="ADMIN PANEL LOCKED" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                <TextBlock Text="Enter your 6-digit Google Authenticator code (or a single-use recovery code) to unlock."
+                           Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,16" />
+
+                <TextBlock Text="Verification Code" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,4" />
+                <TextBox x:Name="LoginCodeBox" Text="{Binding LoginCode, UpdateSourceTrigger=PropertyChanged}" FontFamily="Consolas" FontSize="18" Padding="10,6" Margin="0,0,0,10">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Return" Command="{Binding UnlockCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
+
+                <Button Content="Unlock Admin Panel" Command="{Binding UnlockCommand}" Padding="12,8" FontWeight="SemiBold" Margin="0,0,0,10" />
+                <Button Content="Use a recovery code / switch mode" Command="{Binding ToggleRecoveryModeCommand}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Left" Cursor="Hand" />
+
+                <TextBlock Text="{Binding LockoutCountdownText}" Foreground="#EF4444" FontWeight="Bold" FontSize="12" Margin="0,8,0,0" Visibility="{Binding IsLockedOut, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Text="{Binding LoginError}" Foreground="#F59E0B" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+            </StackPanel>
+        </Border>
+
+        <!-- STATE C: AUTHENTICATED ADMIN DASHBOARD -->
+        <Grid Visibility="{Binding IsDashboardState, Converter={StaticResource BoolToVis}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                <Button DockPanel.Dock="Right" Content="Lock Now" Command="{Binding LockNowCommand}" Padding="12,5" Margin="8,0,0,0" />
+                <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshDashboardDataCommand}" Padding="10,5" />
+                <StackPanel>
+                    <TextBlock Text="LIGHTBRINGER ADMIN PANEL — AUTHENTICATED" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}" />
+                    <TextBlock Text="{Binding StatusBanner}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" />
+                </StackPanel>
+            </DockPanel>
+
+            <TabControl Grid.Row="1" Background="Transparent">
+                <!-- TAB 1: DAILY TASKS -->
+                <TabItem Header="Daily Tasks">
+                    <Grid Margin="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.25*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <DockPanel Grid.Column="0">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Content="Export Feed JSON..." Command="{Binding ExportTasksFeedCommand}" Padding="10,4" />
+                                <Button DockPanel.Dock="Right" Content="+ New Task" Command="{Binding PrepareNewTaskFormCommand}" Padding="10,4" Margin="0,0,6,0" />
+                                <TextBlock Text="Daily Tasks (auto-syncs to homepage)" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ListBox ItemsSource="{Binding DailyTasks}" SelectedItem="{Binding SelectedTask}" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="4">
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button Content="↑" Command="{Binding DataContext.MoveTaskUpCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Padding="6,2" Margin="2,0" />
+                                                <Button Content="↓" Command="{Binding DataContext.MoveTaskDownCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Padding="6,2" Margin="2,0" />
+                                                <Button Content="Toggle" Command="{Binding DataContext.ToggleTaskEnabledCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Padding="6,2" Margin="2,0" />
+                                                <Button Content="Del" Command="{Binding DataContext.DeleteTaskCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Padding="6,2" Margin="2,0" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock FontWeight="SemiBold" FontSize="12">
+                                                    <Run Text="#" /><Run Text="{Binding SortOrder}" /><Run Text=" · " /><Run Text="{Binding Title}" />
+                                                </TextBlock>
+                                                <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
+                                                    <Run Text="{Binding Platform}" /><Run Text=" · " /><Run Text="{Binding PointsLabel}" /><Run Text=" · Enabled: " /><Run Text="{Binding IsEnabled}" />
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+
+                        <Border Grid.Column="2" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="14">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <TextBlock Text="Add / Edit Daily Task" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,10" />
+                                    <TextBlock Text="Title" FontSize="12" />
+                                    <TextBox Text="{Binding EditTaskTitle, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,2,0,8" />
+
+                                    <TextBlock Text="Description" FontSize="12" />
+                                    <TextBox Text="{Binding EditTaskDescription, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="56" TextWrapping="Wrap" Padding="6,4" Margin="0,2,0,8" />
+
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Points Label" FontSize="12" />
+                                            <TextBox Text="{Binding EditTaskPointsLabel, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Platform" FontSize="12" />
+                                            <ComboBox ItemsSource="{Binding PlatformOptions}" SelectedItem="{Binding EditTaskPlatform}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="Target URL (https:// only, optional)" FontSize="12" />
+                                    <TextBox Text="{Binding EditTaskTargetUrl, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,2,0,8" />
+
+                                    <TextBlock Text="Refresh Date (YYYY-MM-DD)" FontSize="12" />
+                                    <TextBox Text="{Binding EditTaskRefreshDate, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,2,0,8" />
+
+                                    <CheckBox IsChecked="{Binding EditTaskEnabled}" Content="Task Enabled" Margin="0,2,0,12" />
+                                    <Button Content="Save Task &amp; Publish Feed" Command="{Binding SaveTaskCommand}" Padding="12,7" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <!-- TAB 2: UPDATES & ANNOUNCEMENTS -->
+                <TabItem Header="Updates &amp; Announcements">
+                    <Grid Margin="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.2*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <DockPanel Grid.Column="0">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <Button DockPanel.Dock="Right" Content="Export Updates JSON..." Command="{Binding ExportUpdatesFeedCommand}" Padding="10,4" />
+                                <Button DockPanel.Dock="Right" Content="+ New Notice" Command="{Binding PrepareNewAnnouncementFormCommand}" Padding="10,4" Margin="0,0,6,0" />
+                                <TextBlock Text="Browser Update Notices &amp; Announcements" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <ListBox ItemsSource="{Binding Announcements}" SelectedItem="{Binding SelectedAnnouncement}" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="4">
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <Button Content="Toggle" Command="{Binding DataContext.ToggleAnnouncementActiveCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Padding="6,2" Margin="2,0" />
+                                                <Button Content="Del" Command="{Binding DataContext.DeleteAnnouncementCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Padding="6,2" Margin="2,0" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock FontWeight="SemiBold" FontSize="12">
+                                                    <Run Text="[" /><Run Text="{Binding VersionTag}" /><Run Text="] " /><Run Text="{Binding Title}" />
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Message}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+
+                        <Border Grid.Column="2" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="14">
+                            <StackPanel>
+                                <TextBlock Text="Add / Edit Announcement" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,10" />
+                                <TextBlock Text="Title" FontSize="12" />
+                                <TextBox Text="{Binding EditAnnouncementTitle, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,2,0,8" />
+
+                                <TextBlock Text="Version Tag" FontSize="12" />
+                                <TextBox Text="{Binding EditAnnouncementVersion, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,2,0,8" />
+
+                                <TextBlock Text="Message" FontSize="12" />
+                                <TextBox Text="{Binding EditAnnouncementMessage, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="80" TextWrapping="Wrap" Padding="6,4" Margin="0,2,0,8" />
+
+                                <TextBlock Text="Link URL (https:// only, optional)" FontSize="12" />
+                                <TextBox Text="{Binding EditAnnouncementLinkUrl, UpdateSourceTrigger=PropertyChanged}" Padding="6,4" Margin="0,2,0,8" />
+
+                                <CheckBox IsChecked="{Binding EditAnnouncementActive}" Content="Active Notice" Margin="0,2,0,12" />
+                                <Button Content="Save Announcement" Command="{Binding SaveAnnouncementCommand}" Padding="12,7" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <!-- TAB 3: FEATURE FLAGS & SECURITY -->
+                <TabItem Header="Feature Flags &amp; Security">
+                    <DockPanel Margin="10">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Content="Open Control Center" Command="{Binding OpenControlCenterCommand}" Padding="10,4" Margin="6,0,0,0" />
+                            <Button DockPanel.Dock="Right" Content="Rollback Last Change" Command="{Binding RollbackLastFlagCommand}" IsEnabled="{Binding CanRollback}" Padding="10,4" />
+                            <TextBlock Text="Feature Registry (mandatory security.* flags remain locked)" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ListBox ItemsSource="{Binding FeatureFlags}" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="4">
+                                        <Button DockPanel.Dock="Right" Content="Toggle" Command="{Binding DataContext.ToggleFlagCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Padding="10,3" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding FeatureId}" FontWeight="SemiBold" FontSize="13" />
+                                            <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
+                                                <Run Text="Enabled: " /><Run Text="{Binding Enabled}" /><Run Text=" · Min Edition: " /><Run Text="{Binding EditionMin}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- TAB 4: SECURITY & AUDIT LOG -->
+                <TabItem Header="Security &amp; Audit Log">
+                    <Grid Margin="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="14" />
+                            <ColumnDefinition Width="1.2*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="14">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <TextBlock Text="TOTP &amp; Recovery Management" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8" />
+                                    <TextBlock Text="Confirm your current 6-digit Google Authenticator code before regenerating recovery codes or re-binding."
+                                               FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                    <TextBlock Text="Current 6-Digit TOTP Code" FontSize="12" />
+                                    <TextBox Text="{Binding SecurityCurrentTotpCode, UpdateSourceTrigger=PropertyChanged}" MaxLength="6" FontFamily="Consolas" FontSize="15" Padding="6,4" Margin="0,2,0,10" />
+
+                                    <WrapPanel Margin="0,0,0,10">
+                                        <Button Content="Regenerate Recovery Codes" Command="{Binding RegenerateRecoveryCodesCommand}" Padding="10,5" Margin="0,0,6,6" />
+                                        <Button Content="Re-bind Google Authenticator" Command="{Binding StartRebindTotpCommand}" Padding="10,5" Margin="0,0,0,6" />
+                                    </WrapPanel>
+
+                                    <TextBlock Text="{Binding SecurityFeedback}" Foreground="#F59E0B" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                    <StackPanel Visibility="{Binding HasRegeneratedCodes, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                                        <DockPanel Margin="0,0,0,4">
+                                            <Button DockPanel.Dock="Right" Content="Copy All" Command="{Binding CopyRegeneratedCodesCommand}" Padding="8,2" />
+                                            <TextBlock Text="New Recovery Codes" FontWeight="SemiBold" FontSize="12" />
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding RegeneratedCodes}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="12" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+
+                                    <StackPanel Visibility="{Binding IsRebindMode, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Scan New QR Code" FontWeight="SemiBold" FontSize="12" Margin="0,4,0,4" />
+                                        <Border Background="White" CornerRadius="6" Padding="8" HorizontalAlignment="Left" Margin="0,0,0,6">
+                                            <Image Source="{Binding RebindQrImage}" Width="150" Height="150" />
+                                        </Border>
+                                        <TextBox Text="{Binding RebindSecretKey, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="11" Margin="0,0,0,6" />
+                                        <TextBlock Text="New 6-Digit TOTP Code" FontSize="12" />
+                                        <TextBox Text="{Binding RebindNewTotpCode, UpdateSourceTrigger=PropertyChanged}" MaxLength="6" FontFamily="Consolas" FontSize="14" Padding="6,4" Margin="0,2,0,8" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Confirm Re-bind" Command="{Binding ConfirmRebindTotpCommand}" Padding="10,5" Margin="0,0,6,0" />
+                                            <Button Content="Cancel" Command="{Binding CancelRebindTotpCommand}" Padding="10,5" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+
+                        <DockPanel Grid.Column="2">
+                            <TextBlock DockPanel.Dock="Top" Text="Append-Only Security &amp; Admin Audit Log" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,8" />
+                            <ListBox ItemsSource="{Binding AuditLogs}" Background="{DynamicResource SurfaceBackgroundBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,2">
+                                            <TextBlock FontSize="12" FontWeight="SemiBold">
+                                                <Run Text="{Binding Action}" /><Run Text=" → " /><Run Text="{Binding Target}" />
+                                            </TextBlock>
+                                            <TextBlock FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}">
+                                                <Run Text="{Binding CreatedUtc}" /><Run Text=" · " /><Run Text="{Binding Actor}" /><Run Text=" · " /><Run Text="{Binding DetailJson}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Grid>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </Grid>
+</Window>

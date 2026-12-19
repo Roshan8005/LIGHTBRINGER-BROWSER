@@ -169,3 +169,47 @@ public sealed class AuditLogEntity
     public string? DetailJson { get; set; }
     public string CreatedUtc { get; set; } = string.Empty;
 }
+
+public sealed class AdminAuthEntity
+{
+    public int Id { get; set; } = 1;
+    public string TotpSecretDpapi { get; set; } = string.Empty;
+    public string Issuer { get; set; } = "LightbringerBrowser";
+    public string AccountName { get; set; } = "admin";
+    public int FailedAttempts { get; set; }
+    public string? LockoutUntilUtc { get; set; }
+    public string CreatedUtc { get; set; } = string.Empty;
+    public string UpdatedUtc { get; set; } = string.Empty;
+}
+
+public sealed class AdminRecoveryCodeEntity
+{
+    public long Id { get; set; }
+    public string CodeHash { get; set; } = string.Empty;
+    public string? UsedUtc { get; set; }
+}
+
+public sealed class DailyTaskEntity
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public string PointsLabel { get; set; } = "+10 LBG";
+    public string Platform { get; set; } = "General";
+    public string? TargetUrl { get; set; }
+    public string RefreshDate { get; set; } = string.Empty;
+    public bool IsEnabled { get; set; } = true;
+    public int SortOrder { get; set; }
+    public string UpdatedUtc { get; set; } = string.Empty;
+}
+
+public sealed class AdminAnnouncementEntity
+{
+    public long Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+    public string VersionTag { get; set; } = "1.0.0";
+    public string? LinkUrl { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string CreatedUtc { get; set; } = string.Empty;
+}
