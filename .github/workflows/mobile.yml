@@ -47,20 +47,15 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - name: Select Compatible Xcode & Install MAUI iOS Workload
+      - name: Install Isolated .NET 10 SDK & Compatible MAUI iOS Workload
         run: |
-          ls -d /Applications/Xcode*.app || true
-          XCODE_27=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | head -n 1 || true)
-          if [ -n "$XCODE_27" ]; then
-            sudo xcode-select -s "$XCODE_27/Contents/Developer"
-            dotnet workload install maui-ios
-          else
-            # Runner has Xcode 26.6; pin the .NET 10 workload set compatible with Xcode 26.x
-            dotnet workload install maui-ios --version 10.0.303.1 || dotnet workload install maui-ios --version 10.0.204.1
-          fi
+          curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0 --install-dir "$RUNNER_TEMP/dotnet10"
+          echo "$RUNNER_TEMP/dotnet10" >> "$GITHUB_PATH"
+          echo "DOTNET_ROOT=$RUNNER_TEMP/dotnet10" >> "$GITHUB_ENV"
+          export DOTNET_ROOT="$RUNNER_TEMP/dotnet10"
+          export PATH="$RUNNER_TEMP/dotnet10:$PATH"
+          dotnet --version
+          dotnet workload install maui-ios --version 10.0.303.1
           xcodebuild -version
       - name: Build iOS Target (Release, unsigned)
         run: dotnet build src/Lightbringer.Mobile/Lightbringer.Mobile.csproj -c Release -f net10.0-ios -p:TargetFrameworks=net10.0-ios -p:TreatWarningsAsErrors=false
