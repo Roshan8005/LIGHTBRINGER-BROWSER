@@ -59,7 +59,7 @@ jobs:
             dotnet workload install maui-ios
           else
             # Runner has Xcode 26.6; pin the .NET 10 workload set compatible with Xcode 26.x
-            dotnet workload install maui-ios --version 10.303.1 || dotnet workload install maui-ios --version 10.204.1
+            dotnet workload install maui-ios --version 10.0.303.1 || dotnet workload install maui-ios --version 10.0.204.1
           fi
           xcodebuild -version
       - name: Build iOS Target (Release, unsigned)
