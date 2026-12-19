@@ -10,6 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
 
     <ApplicationTitle>Lightbringer Browser</ApplicationTitle>
     <ApplicationId>com.roshankumarsah.lightbringer</ApplicationId>

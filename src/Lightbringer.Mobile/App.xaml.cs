@@ -7,9 +7,12 @@ namespace Lightbringer.Mobile;
 
 public partial class App : Microsoft.Maui.Controls.Application
 {
+    private readonly IServiceProvider _services;
+
     public App(IServiceProvider services)
     {
         InitializeComponent();
+        _services = services;
 
         var protector = services.GetRequiredService<MauiSecretProtector>();
         protector.InitializeAsync().GetAwaiter().GetResult();
@@ -29,11 +32,16 @@ public partial class App : Microsoft.Maui.Controls.Application
 
         var feed = services.GetRequiredService<IDailyTaskFeedService>();
         _ = Task.Run(() => feed.RefreshFeedAsync());
+    }
 
-        MainPage = new NavigationPage(services.GetRequiredService<MainPage>())
+    protected override Window CreateWindow(IActivationState? activationState)
+    {
+        var rootPage = new NavigationPage(_services.GetRequiredService<MainPage>())
         {
             BarBackgroundColor = Color.FromArgb("#061124"),
             BarTextColor = Colors.White
         };
+
+        return new Window(rootPage);
     }
 }

@@ -157,7 +157,8 @@ public partial class MainPage : ContentPage
         if (e.Result != WebNavigationResult.Success)
         {
             StatusLabel.Text = $"Navigation failed: {e.Result}";
-            var html = BrowserErrorPageBuilder.BuildErrorPage(e.Url, e.Result.ToString());
+            var failedUri = Uri.TryCreate(e.Url, UriKind.Absolute, out var u) ? u : null;
+            var html = BrowserErrorPageBuilder.BuildErrorPage(failedUri, e.Result.ToString());
             BrowserWebView.Source = new HtmlWebViewSource { Html = html };
             return;
         }

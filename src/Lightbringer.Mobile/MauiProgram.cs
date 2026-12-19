@@ -14,14 +14,10 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder
-            .UseMauiApp<App>()
-            .ConfigureLogging(logging =>
-            {
+        builder.UseMauiApp<App>();
 #if DEBUG
-                logging.AddDebug();
+        builder.Logging.AddDebug();
 #endif
-            });
 
         ConfigurePlatformWebViewSecurity();
 
