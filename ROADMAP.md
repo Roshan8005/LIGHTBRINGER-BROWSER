@@ -4,7 +4,7 @@
 - **Phase 2 (v1.1–v1.x):** Encrypted profile backup/import/export, per-profile proxy, workspace templates, 3/4-pane split layouts, 127.0.0.1 bearer-token automation API, Playwright/PowerShell hooks, full LCC auth (Argon2id + TOTP MFA + RBAC), Beta update channel.
 - **Phase 3 (v2.0+):** Optional local/BYOK AI assistant (Ollama/ONNX/OpenAI/Gemini/Anthropic), summarization, translation, smart tab grouping, optional E2EE sync, centralized licensing, cross-OS R&D.
 - **Phase 3 (Planned — Subject to Legal & Regulatory Review):**
-  - Opt-in ad-rewards & 10 daily tasks engine (LBG points).
+  - Opt-in passive income rewards & 1,000-member team daily tasks engine (LBG points).
   - Admin-panel task manager (CRUD inside Lightbringer Control Center).
   - LBG (Lightbringer Global) points ledger & future blockchain/crypto network research.
   - Planned payout/redemption rails (UPI, bank transfer, vouchers, coupon codes).
