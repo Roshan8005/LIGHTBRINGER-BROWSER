@@ -566,7 +566,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
         else if (IsDashboardState && _authService.CheckAndEnforceInactivityTimeout())
         {
             _ = EnterLoginGateAsync();
-            LoginError = "Session locked automatically after 15 minutes of inactivity.";
+            LoginError = "Session locked automatically after 30 minutes of inactivity.";
         }
     }
 

@@ -20,7 +20,7 @@ public sealed class AdminAuthService : IAdminAuthService
     public const string DefaultAccountName = "admin";
     public const int MaxFailedAttempts = 5;
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(5);
-    public static readonly TimeSpan SessionInactivityTimeout = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan SessionInactivityTimeout = TimeSpan.FromMinutes(30);
 
     private const int SecretByteLength = 20;
     private const int RecoveryCodeCount = 8;
