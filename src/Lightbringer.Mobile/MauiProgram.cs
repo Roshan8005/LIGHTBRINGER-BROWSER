@@ -44,6 +44,10 @@ public static class MauiProgram
         builder.Services.AddSingleton<ISecretProtector>(secretProtector);
 
         builder.Services.AddSingleton(new LightbringerDefaults());
+        builder.Services.AddSingleton<IProfileService, ProfileService>();
+        builder.Services.AddSingleton<IBookmarkService, BookmarkService>();
+        builder.Services.AddSingleton<IHistoryService, HistoryService>();
+        builder.Services.AddSingleton<IDownloadManager, DownloadService>();
         builder.Services.AddSingleton<IAuditLogger, AuditLogger>();
         builder.Services.AddSingleton<IFeatureRegistry, FeatureRegistryService>();
         builder.Services.AddSingleton<IAdminAuthService, AdminAuthService>();
@@ -53,6 +57,9 @@ public static class MauiProgram
 
         builder.Services.AddTransient<MainPage>();
         builder.Services.AddTransient<AdminPage>();
+        builder.Services.AddTransient<BookmarksPage>();
+        builder.Services.AddTransient<HistoryPage>();
+        builder.Services.AddTransient<DownloadsPage>();
 
         return builder.Build();
     }
