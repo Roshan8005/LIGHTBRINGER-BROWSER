@@ -11,6 +11,7 @@ public sealed class LightbringerDefaults
     public string DefaultSearchEngineId { get; set; } = "duckduckgo";
     public string UpdateChannel { get; set; } = "Stable";
     public string DefaultTheme { get; set; } = "System";
+    public string TasksFeedUrl { get; set; } = "https://raw.githubusercontent.com/Roshan8005/LIGHTBRINGER-BROWSER/main/docs/tasks-feed.json";
 
     public void Validate()
     {
@@ -40,6 +41,13 @@ public sealed class LightbringerDefaults
         {
             throw new InvalidOperationException($"Invalid DefaultTheme: '{DefaultTheme}'.");
         }
+
+        if (string.IsNullOrWhiteSpace(TasksFeedUrl) ||
+            !Uri.TryCreate(TasksFeedUrl, UriKind.Absolute, out var feedUri) ||
+            !feedUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"Invalid TasksFeedUrl (must be https://): '{TasksFeedUrl}'.");
+        }
     }
 
     public static LightbringerDefaults LoadFromJsonFile(string filePath)
@@ -55,6 +63,7 @@ public sealed class LightbringerDefaults
             defaults.DefaultSearchEngineId = section[nameof(DefaultSearchEngineId)] ?? defaults.DefaultSearchEngineId;
             defaults.UpdateChannel = section[nameof(UpdateChannel)] ?? defaults.UpdateChannel;
             defaults.DefaultTheme = section[nameof(DefaultTheme)] ?? defaults.DefaultTheme;
+            defaults.TasksFeedUrl = section["tasks.feed_url"] ?? section[nameof(TasksFeedUrl)] ?? defaults.TasksFeedUrl;
         }
 
         defaults.Validate();

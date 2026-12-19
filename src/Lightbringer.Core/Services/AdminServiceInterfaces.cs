@@ -71,3 +71,8 @@ public interface IAdminAnnouncementService
     Task DeleteAnnouncementAsync(long id, string actor = "admin", CancellationToken ct = default);
     Task<string> ExportAnnouncementsFeedAsync(string? targetPath = null, CancellationToken ct = default);
 }
+
+public interface IDailyTaskFeedService
+{
+    Task<bool> RefreshFeedAsync(CancellationToken ct = default);
+}

@@ -68,6 +68,9 @@ public partial class App : System.Windows.Application
         var dailyTaskAdmin = _serviceProvider.GetRequiredService<IDailyTaskAdminService>();
         dailyTaskAdmin.EnsureSeededAsync().GetAwaiter().GetResult();
 
+        var taskFeedService = _serviceProvider.GetRequiredService<IDailyTaskFeedService>();
+        _ = Task.Run(() => taskFeedService.RefreshFeedAsync());
+
         var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
         mainWindow.Show();
     }
@@ -116,6 +119,7 @@ public partial class App : System.Windows.Application
         services.AddSingleton<IFeatureRegistry, FeatureRegistryService>();
         services.AddSingleton<IAdminAuthService, AdminAuthService>();
         services.AddSingleton<IDailyTaskAdminService, DailyTaskAdminService>();
+        services.AddSingleton<IDailyTaskFeedService, DailyTaskFeedService>();
         services.AddSingleton<IAdminAnnouncementService, AdminAnnouncementService>();
 
         services.AddTransient<ITabManager, TabManager>();

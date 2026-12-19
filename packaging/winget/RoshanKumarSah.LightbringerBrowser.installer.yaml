@@ -1,11 +1,11 @@
-# Draft WinGet Installer Manifest — Replace InstallerSha256 after SignPath Foundation signing
+# WinGet Installer Manifest — Lightbringer Browser v1.0.0
 PackageIdentifier: RoshanKumarSah.LightbringerBrowser
 PackageVersion: 1.0.0
 InstallerType: exe
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/Roshan8005/LIGHTBRINGER-BROWSER/releases/download/v1.0.0/LightbringerBrowser-win-Setup.exe
-    InstallerSha256: REPLACE_WITH_SIGNED_SETUP_EXE_SHA256
+    InstallerSha256: 511CC7A6BD7FDE9927D1610BCCB2808D4947F0DCB1C93C4E0C8A5CAF41746D6D
     InstallerSwitches:
       Silent: --silent
       SilentWithProgress: --silent
