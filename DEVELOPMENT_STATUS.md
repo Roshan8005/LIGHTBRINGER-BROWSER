@@ -12,7 +12,7 @@
   - **v1.0.1 Fixes (`feature/v1.0.1-fixes`):** Removed synchronous startup `.GetAwaiter().GetResult()` calls (`ColdMs`: `7259 ms` → `3021 ms`), added immediate `MarkSessionStartedAsync()` (`is_clean_exit = 0` on launch), bumped version to `1.0.1`, updated `QRCoder` to `1.10.0`, verified `91/91` tests (`0` warnings/errors), and packed `G:\Lightbringer-v1.0.1\`.
   - **v1.1.0 Mobile Parity & Permanent Android Signing (`feature/v1.1.0-mobile-parity`):** Added `BookmarksPage`, `HistoryPage`, `DownloadsPage`, and `Private Mode` (`#3B1D6E` header, zero SQLite history writes) to `Lightbringer.Mobile`; configured permanent RSA-2048 Android keystore in GitHub Secrets (`ANDROID_KEYSTORE_*`); verified green cloud build in Run `50580010759` (Android permanently signed `.apk` `40,375,672` bytes, `2m59s`; iOS Simulator `15m33s`).
 - **Active Blockers (Founder Action Required):**
-  1. Make GitHub repository public (`https://github.com/Roshan8005/LIGHTBRINGER-BROWSER`) and push `develop` / `main`.
+  1. Push latest `develop` / `main` updates to the public GitHub repository (`https://github.com/Roshan8005/LIGHTBRINGER-BROWSER`).
   2. Enroll in **SignPath Foundation** (free OSS OV code signing) and configure `.github/workflows/release.yml`.
   3. Tag `v1.0.0` and publish the Draft GitHub Release; enable GitHub Pages (`docs/`) and submit `packaging/winget/` PR to `microsoft/winget-pkgs`.
 - **Next Priority:** Founder review and public launch execution.

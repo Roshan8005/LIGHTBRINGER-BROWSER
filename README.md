@@ -1,8 +1,8 @@
 # LIGHTBRINGER BROWSER
 
-An independent, privacy-focused Windows desktop web browser built on **.NET 10 LTS**, **WPF**, **WebView2 Evergreen**, **SQLite**, and **Velopack**.
+**Lightbringer Browser** is an independent, open-source, privacy-focused Windows desktop web browser built by **Roshan Kumar Sah** (`@Roshan8005`) on **.NET 10 LTS**, **WPF**, **WebView2 Evergreen**, **SQLite**, and **Velopack**.
 
-Created by **Roshan Kumar Sah** · Licensed under **Apache-2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
+Built by **Roshan Kumar Sah** ([@Roshan8005](https://github.com/Roshan8005)) — Bengaluru, India · Licensed under **Apache-2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)).
 
 ## Download (Windows 10 / 11 x64)
 
@@ -48,3 +48,11 @@ dotnet run --project src/Lightbringer.Desktop -c Release
 
 Lightbringer Browser is open-source software licensed under the [Apache License, Version 2.0](LICENSE).  
 Attribution notices in [NOTICE](NOTICE) must be preserved in all redistributions and derivative works.
+
+## Author
+
+Built by **Roshan Kumar Sah** ([@Roshan8005](https://github.com/Roshan8005)) — Bengaluru, India
+
+- **GitHub:** [https://github.com/Roshan8005](https://github.com/Roshan8005)
+- **Portfolio:** [https://roshan8005.github.io](https://roshan8005.github.io)
+- **LinkedIn:** [https://www.linkedin.com/in/roshan-sah-4b1372237/](https://www.linkedin.com/in/roshan-sah-4b1372237/)
