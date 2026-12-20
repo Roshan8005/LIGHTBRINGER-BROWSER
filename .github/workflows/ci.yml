@@ -22,3 +22,7 @@ jobs:
         run: dotnet build Lightbringer.sln -c Release --no-restore
       - name: Run Unit Tests
         run: dotnet test tests/Lightbringer.UnitTests -c Release --no-build --verbosity normal
+      - name: Run Integration Tests
+        run: dotnet test tests/Lightbringer.Integration -c Release --no-build --verbosity normal
+      # Lightbringer.UITests (FlaUI.UIA3) requires an interactive Windows desktop/WebView2 session
+      # and is executed locally against the built binary rather than on headless windows-latest runners.
