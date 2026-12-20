@@ -43,7 +43,8 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
             echo "Signing Android APK with permanent release keystore..."
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/release.keystore"
+            keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$ANDROID_KEYSTORE_PASSWORD" | head -n 10 || true
             dotnet publish src/Lightbringer.Mobile/Lightbringer.Mobile.csproj -c Release -f net10.0-android -o ./artifacts/android \
               -p:AndroidKeyStore=true \
               -p:AndroidSigningKeyStore="$RUNNER_TEMP/release.keystore" \
