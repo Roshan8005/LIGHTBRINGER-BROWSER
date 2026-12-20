@@ -55,4 +55,4 @@ Built by **Roshan Kumar Sah** ([@Roshan8005](https://github.com/Roshan8005)) —
 
 - **GitHub:** [https://github.com/Roshan8005](https://github.com/Roshan8005)
 - **Portfolio:** [https://roshan8005.github.io](https://roshan8005.github.io)
-- **LinkedIn:** [https://www.linkedin.com/in/roshan-sah-4b1372237/](https://www.linkedin.com/in/roshan-sah-4b1372237/)
+- **LinkedIn:** [https://www.linkedin.com/in/roshan-kumar-sah-ai/](https://www.linkedin.com/in/roshan-kumar-sah-ai/)
