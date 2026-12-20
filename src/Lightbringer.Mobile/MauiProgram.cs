@@ -72,9 +72,13 @@ public static class MauiProgram
             var settings = handler.PlatformView.Settings;
             settings.JavaScriptEnabled = true;
             settings.DomStorageEnabled = true;
+            settings.SaveFormData = false;
             settings.AllowFileAccessFromFileURLs = false;
             settings.AllowUniversalAccessFromFileURLs = false;
             settings.MixedContentMode = Android.Webkit.MixedContentHandling.NeverAllow;
+#elif IOS
+            handler.PlatformView.Configuration.UserContentController.RemoveAllUserScripts();
+            handler.PlatformView.Configuration.DefaultWebpagePreferences.AllowsContentJavaScript = true;
 #endif
         });
     }

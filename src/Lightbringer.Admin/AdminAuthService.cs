@@ -493,6 +493,16 @@ public sealed class AdminAuthService : IAdminAuthService
         return false;
     }
 
+    public void EnsureSessionUnlocked()
+    {
+        if (!IsSessionUnlocked)
+        {
+            throw new UnauthorizedAccessException("Admin session is locked or expired.");
+        }
+
+        TouchActivity();
+    }
+
     public async Task LockSessionAsync(string reason = "manual", CancellationToken ct = default)
     {
         var wasUnlocked = _isSessionUnlocked;

@@ -146,6 +146,73 @@ public sealed class AdminTotpAuthUnitTests : IDisposable
         Assert.True(blockedValid.IsLockedOut);
     }
 
+    private sealed class MutableTimeProvider(DateTimeOffset initialUtc) : TimeProvider
+    {
+        public DateTimeOffset UtcNowValue { get; set; } = initialUtc;
+        public override DateTimeOffset GetUtcNow() => UtcNowValue;
+    }
+
+    [Fact]
+    public async Task InactivityTimeout_LocksAfter30Minutes_AndTouchActivityExtendsSession()
+    {
+        var start = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+        var clock = new MutableTimeProvider(start);
+        var audit = new AuditLogger(_factory);
+        var auth = new AdminAuthService(_factory, audit, clock);
+        var challenge = auth.CreateSetupChallenge();
+        var totp = new Totp(Base32Encoding.ToBytes(challenge.Base32Secret));
+
+        var setup = await auth.ActivateSetupAsync(challenge, totp.ComputeTotp(start.UtcDateTime));
+        Assert.True(setup.Success);
+        Assert.True(auth.IsSessionUnlocked);
+
+        // Advance 20 minutes -> TouchActivity() extends window by another 30 minutes
+        clock.UtcNowValue = start.AddMinutes(20);
+        Assert.True(auth.IsSessionUnlocked);
+        auth.TouchActivity();
+
+        // At 45 minutes total (25 min since touch) -> still unlocked
+        clock.UtcNowValue = start.AddMinutes(45);
+        Assert.True(auth.IsSessionUnlocked);
+
+        // At 51 minutes total (31 min since touch) -> auto-locked and EnsureSessionUnlocked throws
+        clock.UtcNowValue = start.AddMinutes(51);
+        Assert.False(auth.IsSessionUnlocked);
+        Assert.Throws<UnauthorizedAccessException>(() => auth.EnsureSessionUnlocked());
+    }
+
+    [Fact]
+    public async Task AuditLogger_Redact_MasksSecretsTokensCodesUrlsAndCapsLength()
+    {
+        var audit = new AuditLogger(_factory);
+        var longNoise = new string('x', 600);
+
+        await audit.LogAsync(
+            "admin",
+            "admin.login_fail",
+            "https://alice:supersecret@example.com/auth?token=abc123",
+            "{\"secret\":\"JBSWY3DPEHPK3PXP\",\"password\":\"hunter2\",\"otp\":\"654321\"}");
+
+        await audit.LogAsync(
+            "admin",
+            "admin.task_changed",
+            "daily_tasks",
+            longNoise);
+
+        var logs = await audit.GetLogsAsync(limit: 10);
+        var authLog = logs.First(l => l.Action == "admin.login_fail");
+        Assert.DoesNotContain("alice", authLog.Target, StringComparison.Ordinal);
+        Assert.DoesNotContain("supersecret", authLog.Target, StringComparison.Ordinal);
+        Assert.DoesNotContain("abc123", authLog.Target, StringComparison.Ordinal);
+        Assert.DoesNotContain("JBSWY3DPEHPK3PXP", authLog.DetailJson!, StringComparison.Ordinal);
+        Assert.DoesNotContain("hunter2", authLog.DetailJson!, StringComparison.Ordinal);
+        Assert.DoesNotContain("654321", authLog.DetailJson!, StringComparison.Ordinal);
+
+        var longLog = logs.First(l => l.Action == "admin.task_changed");
+        Assert.True(longLog.DetailJson!.Length <= AuditLogger.MaxDetailLength);
+        Assert.EndsWith("...[TRUNCATED]", longLog.DetailJson);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
