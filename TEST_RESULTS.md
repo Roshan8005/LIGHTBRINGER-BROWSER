@@ -1,5 +1,12 @@
 # TEST_RESULTS.md — Real Verification Evidence
 
+## v1.1.0 Mobile Parity & Permanent Android Signing (`develop` @ Run `50580010759`) — 2026-12-20
+- **GitHub Actions `Mobile Build (Android & iOS)` ([Run 50580010759](https://github.com/Roshan8005/LIGHTBRINGER-BROWSER/actions/runs/50580010759)):**
+  - **Android APK (`net10.0-android`):** **PASSED** (`2m59s`, permanently signed with GitHub Secrets keystore)
+    - `G:\Lightbringer-v1.0.1\Android\com.roshankumarsah.lightbringer-Signed.apk` — `40,375,672` bytes, SHA-256: `3ecf63d289c9dc942772dbcfff71ed39a2a2304febd57afae29b931dcfa3be0e`
+  - **iOS Simulator (`net10.0-ios`):** **PASSED** (`15m33s`)
+- **Windows Solution (`Lightbringer.sln`):** `0 Warning(s), 0 Error(s)`, **91/91 tests passed** (`UnitTests`: 56, `Integration`: 26, `UITests`: 9).
+
 ## v1.0.1 Performance, Crash-Recovery & Dependency Fixes (`feature/v1.0.1-fixes`) — 2026-12-20
 - **Release Build (`dotnet build Lightbringer.sln -c Release`):** `Build succeeded. 0 Warning(s), 0 Error(s)` (`26.64s`).
 - **Test Execution (`dotnet test Lightbringer.sln -c Release --no-build`):** **91 passed**, 0 failed (`UnitTests`: 56, `Integration`: 26, `UITests`: 9).

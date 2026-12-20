@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased — Mobile v1.1.0 Parity on `develop`]
+
+- **Mobile Browser Parity (`src/Lightbringer.Mobile/`):** Added **Bookmarks** (`BookmarksPage`), **History** (`HistoryPage`), **Downloads** (`DownloadsPage` with native Share), and **Private Mode** toggle (dark-purple `#3B1D6E` header, strict skip on SQLite history writes).
+- **Permanent Android Signing & iOS Cloud Build:** Configured permanent RSA-2048 keystore signing via GitHub Secrets (`docs/ANDROID_SIGNING_SETUP.md`) with verified green Run `50580010759` (`com.roshankumarsah.lightbringer-Signed.apk` `40,375,672` bytes, SHA-256 `3ecf63d289c9dc942772dbcfff71ed39a2a2304febd57afae29b931dcfa3be0e`; iOS Simulator `15m33s`).
+
 ## [1.0.1] — 2026-12-20 (Performance, Crash-Recovery & Remote Feed Parity)
 
 - **Startup Latency Optimization:** Moved `EnsureAdminSchemaUpgraded()`, `FeatureRegistryService.EnsureSeededAsync()`, `DailyTaskAdminService.EnsureSeededAsync()`, and `DailyTaskFeedService.RefreshFeedAsync()` off the UI thread after `MainWindow.Show()`, reducing cold startup from `7259 ms` to `3021 ms`.
