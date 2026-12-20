@@ -20,7 +20,14 @@ Created by **Roshan Kumar Sah** · Licensed under **Apache-2.0** (see [LICENSE](
 
 ## Screenshots
 
-> *Screenshots of Lightbringer Browser (Dark/Light themes, Split-Screen, and Control Center) will be attached here prior to public release.*
+### LIGHTBRINGER GLOBAL Homepage
+![Lightbringer Global Homepage](docs/screenshots/homepage-global.png)
+
+### Left-Edge Daily Tasks (10) & Connected Platforms Drawer
+![Daily Tasks and Connected Platforms Drawer](docs/screenshots/daily-tasks-drawer.png)
+
+### Settings Drawer, Control Center & TOTP Admin Panel Access
+![Settings Drawer and Admin Panel Access](docs/screenshots/settings-drawer.png)
 
 ## Build from Source
 
