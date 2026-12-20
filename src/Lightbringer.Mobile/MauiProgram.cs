@@ -15,6 +15,14 @@ public static class MauiProgram
     {
         var builder = MauiApp.CreateBuilder();
         builder.UseMauiApp<App>();
+        builder.ConfigureMauiHandlers(handlers =>
+        {
+#if IOS
+            handlers.AddHandler<PrivateSessionWebView, PrivateSessionWebViewHandler>();
+#elif ANDROID
+            handlers.AddHandler<PrivateSessionWebView, WebViewHandler>();
+#endif
+        });
 #if DEBUG
         builder.Logging.AddDebug();
 #endif
@@ -75,6 +83,7 @@ public static class MauiProgram
             settings.AllowFileAccessFromFileURLs = false;
             settings.AllowUniversalAccessFromFileURLs = false;
             settings.MixedContentMode = Android.Webkit.MixedContentHandling.NeverAllow;
+            // No AddJavascriptInterface bridge is installed on internet origins.
 #endif
         });
     }

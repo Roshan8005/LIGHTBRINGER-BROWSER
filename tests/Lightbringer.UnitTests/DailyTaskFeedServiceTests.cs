@@ -74,7 +74,9 @@ public sealed class DailyTaskFeedServiceTests : IDisposable
         var updated = await service.RefreshFeedAsync();
 
         Assert.True(updated);
-        var tasks = await new DailyTaskAdminService(_factory, _paths, new SecureUriValidator(), new AuditLogger(_factory)).GetAllTasksAsync();
+        var audit = new AuditLogger(_factory);
+        var auth = new AdminAuthService(_factory, audit);
+        var tasks = await new DailyTaskAdminService(_factory, _paths, new SecureUriValidator(), audit, auth).GetAllTasksAsync();
         Assert.Single(tasks);
         Assert.Equal("Remote Community Task", tasks[0].Title);
         Assert.True(File.Exists(Path.Combine(_paths.HomepageDataDirectory, "tasks-feed.json")));
@@ -127,7 +129,8 @@ public sealed class DailyTaskFeedServiceTests : IDisposable
     {
         var audit = new AuditLogger(_factory);
         var validator = new SecureUriValidator();
-        var admin = new DailyTaskAdminService(_factory, _paths, validator, audit);
+        var auth = new AdminAuthService(_factory, audit);
+        var admin = new DailyTaskAdminService(_factory, _paths, validator, audit, auth);
         var defaults = new LightbringerDefaults();
         var client = new HttpClient(new StubHttpMessageHandler(responder));
         return new DailyTaskFeedService(_factory, admin, validator, defaults, client);

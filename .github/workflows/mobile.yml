@@ -3,6 +3,7 @@ name: Mobile Build (Android & iOS)
 on:
   workflow_dispatch:
   push:
+    tags: ['v*']
     paths:
       - 'src/Lightbringer.Mobile/**'
       - 'src/Lightbringer.Core/**'
@@ -41,6 +42,11 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] && { [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; }; then
+            echo "::error::Tagged releases require all permanent Android signing secrets; refusing to publish a temporary-key APK."
+            exit 1
+          fi
+
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
             echo "Signing Android APK with permanent release keystore..."
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/release.keystore"
@@ -51,9 +57,12 @@ jobs:
               -p:AndroidSigningStorePass="$ANDROID_KEYSTORE_PASSWORD" \
               -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" \
               -p:AndroidSigningKeyPass="$ANDROID_KEY_PASSWORD"
-          else
+          elif [[ "$GITHUB_REF" == refs/heads/develop || "$GITHUB_EVENT_NAME" == pull_request ]]; then
             echo "Permanent keystore secrets not configured; building with temporary CI key..."
             dotnet publish src/Lightbringer.Mobile/Lightbringer.Mobile.csproj -c Release -f net10.0-android -o ./artifacts/android
+          else
+            echo "::error::Permanent Android signing secrets are required outside develop and pull-request builds."
+            exit 1
           fi
       - name: Cleanup Keystore
         if: always()

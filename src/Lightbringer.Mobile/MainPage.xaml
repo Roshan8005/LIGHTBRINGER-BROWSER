@@ -28,11 +28,8 @@
             <Button x:Name="TabsButton" Grid.Column="6" Text="1" Clicked="OnToggleTabsClicked" BackgroundColor="#132A52" TextColor="White" CornerRadius="8" WidthRequest="38" Padding="0" FontSize="12" />
         </Grid>
 
-        <!-- WebView Content -->
-        <WebView x:Name="BrowserWebView"
-                 Grid.Row="1"
-                 Navigating="OnWebViewNavigating"
-                 Navigated="OnWebViewNavigated" />
+        <!-- Normal and private tabs use separate WebView instances. -->
+        <ContentView x:Name="BrowserHost" Grid.Row="1" />
 
         <!-- Tab Switcher Overlay -->
         <Grid x:Name="TabsOverlay" Grid.Row="1" IsVisible="False" BackgroundColor="#E6040B18" Padding="16">

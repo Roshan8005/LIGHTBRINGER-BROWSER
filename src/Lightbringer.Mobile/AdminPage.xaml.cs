@@ -15,14 +15,24 @@ public partial class AdminPage : ContentPage
         InitializeComponent();
         _authService = authService;
         _taskService = taskService;
-        Loaded += OnLoaded;
     }
 
-    private async void OnLoaded(object? sender, EventArgs e)
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        await RefreshAuthenticationStateAsync();
+    }
+
+    public void OnAppResume()
+    {
+        _ = RefreshAuthenticationStateAsync();
+    }
+
+    private async Task RefreshAuthenticationStateAsync()
     {
         if (!await _authService.IsConfiguredAsync())
         {
-            _pendingSetup = _authService.CreateSetupChallenge();
+            _pendingSetup ??= _authService.CreateSetupChallenge();
             SetupQrImage.Source = ImageSource.FromStream(() => new MemoryStream(_pendingSetup.QrPngBytes));
             SetupKeyLabel.Text = _pendingSetup.Base32Secret;
             RecoveryCodesLabel.Text = string.Join("   ", _pendingSetup.RecoveryCodes);
@@ -30,12 +40,13 @@ public partial class AdminPage : ContentPage
             return;
         }
 
-        if (_authService.IsSessionUnlocked)
+        if (_authService.TryTouchActivity())
         {
             await LoadDashboardAsync();
             return;
         }
 
+        LoginCodeEntry.Text = string.Empty;
         ShowView(login: true);
     }
 
@@ -124,8 +135,22 @@ public partial class AdminPage : ContentPage
     private async void OnToggleTaskClicked(object? sender, EventArgs e)
     {
         if ((sender as Button)?.CommandParameter is not DailyTaskEntity task) return;
+        if (!EnsureAdminSession()) return;
         task.IsEnabled = !task.IsEnabled;
         await _taskService.SaveTaskAsync(task, "admin");
         TasksCollection.ItemsSource = await _taskService.GetAllTasksAsync();
+    }
+
+    private bool EnsureAdminSession()
+    {
+        if (_authService.TryTouchActivity())
+        {
+            return true;
+        }
+
+        LoginCodeEntry.Text = string.Empty;
+        LoginErrorLabel.Text = "Admin session expired. Enter your TOTP code to continue.";
+        ShowView(login: true);
+        return false;
     }
 }

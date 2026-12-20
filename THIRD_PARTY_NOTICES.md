@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-Lightbringer Browser v1.0.0 incorporates the following third-party NuGet packages and components:
+Lightbringer Browser v1.0.2 incorporates the following third-party NuGet packages and components. NuGet versions below are checked against `Directory.Packages.props`.
 
 ## Bundled Runtime Dependencies
 | Package / Component | Version | License |
@@ -12,6 +12,8 @@ Lightbringer Browser v1.0.0 incorporates the following third-party NuGet package
 | `Microsoft.Extensions.DependencyInjection` | `10.0.16` | MIT License |
 | `Microsoft.Extensions.Logging` | `10.0.16` | MIT License |
 | `Microsoft.Extensions.Configuration.Json` | `10.0.16` | MIT License |
+| `Otp.NET` | `1.4.1` | MIT License |
+| `QRCoder` | `1.10.0` | MIT License |
 | `Velopack` | `1.2.161` | MIT License |
 | `.NET 10 Desktop Runtime` (`net10.0-windows`) | `10.0.16` | MIT License |
 | `Microsoft Edge WebView2 Evergreen Runtime` | System Evergreen | Microsoft Software License Terms |

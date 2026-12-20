@@ -44,4 +44,14 @@ public partial class App : Microsoft.Maui.Controls.Application
 
         return new Window(rootPage);
     }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        if (Windows.FirstOrDefault()?.Page is NavigationPage navigationPage &&
+            navigationPage.CurrentPage is AdminPage adminPage)
+        {
+            adminPage.OnAppResume();
+        }
+    }
 }

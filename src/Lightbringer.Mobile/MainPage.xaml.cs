@@ -20,6 +20,8 @@ public partial class MainPage : ContentPage
     private readonly IProfileService _profileService;
     private readonly IServiceProvider _services;
     private readonly ObservableCollection<MobileTabItem> _tabs = [];
+    private readonly WebView _normalWebView = new();
+    private PrivateSessionWebView _privateWebView;
     private MobileTabItem? _activeTab;
     private string? _localHomepageFilePath;
 
@@ -34,6 +36,8 @@ public partial class MainPage : ContentPage
         _historyService = historyService;
         _profileService = profileService;
         _services = services;
+        _privateWebView = CreatePrivateWebView();
+        AttachWebViewEvents(_normalWebView);
         TabsCollection.ItemsSource = _tabs;
         Loaded += OnPageLoaded;
     }
@@ -47,7 +51,7 @@ public partial class MainPage : ContentPage
 
         await _profileService.EnsureDefaultProfileAsync();
         _localHomepageFilePath = await PrepareHomepageAssetsAsync();
-        OpenNewTab("about:homepage", isPrivate: false);
+        await OpenNewTabAsync("about:homepage", isPrivate: false);
     }
 
     private static async Task<string> PrepareHomepageAssetsAsync()
@@ -67,7 +71,7 @@ public partial class MainPage : ContentPage
         return Path.Combine(dir, "index.html");
     }
 
-    private void OpenNewTab(string url, bool isPrivate)
+    private async Task OpenNewTabAsync(string url, bool isPrivate)
     {
         var tab = new MobileTabItem
         {
@@ -76,12 +80,26 @@ public partial class MainPage : ContentPage
             IsPrivate = isPrivate
         };
         _tabs.Add(tab);
-        ActivateTab(tab);
+        await ActivateTabAsync(tab);
     }
 
-    private void ActivateTab(MobileTabItem tab)
+    private async Task ActivateTabAsync(MobileTabItem tab)
     {
+        var wasPrivate = _activeTab?.IsPrivate == true;
+        if (tab.IsPrivate && !wasPrivate)
+        {
+            BrowserHost.Content = _privateWebView;
+            await WaitForHandlerAsync(_privateWebView);
+            await ClearPrivateSessionDataAsync();
+        }
+        else if (wasPrivate && !tab.IsPrivate)
+        {
+            await ClearPrivateSessionDataAsync();
+            BrowserHost.Content = _normalWebView;
+        }
+
         _activeTab = tab;
+        BrowserHost.Content = tab.IsPrivate ? _privateWebView : _normalWebView;
         TabsButton.Text = _tabs.Count.ToString();
         TabsOverlay.IsVisible = false;
         PrivateBadge.IsVisible = tab.IsPrivate;
@@ -90,13 +108,77 @@ public partial class MainPage : ContentPage
         if (tab.Url == "about:homepage" && _localHomepageFilePath is not null)
         {
             AddressEntry.Text = "https://lightbringer.local/index.html";
-            BrowserWebView.Source = new UrlWebViewSource { Url = new Uri(_localHomepageFilePath).AbsoluteUri };
+            ActiveWebView.Source = new UrlWebViewSource { Url = new Uri(_localHomepageFilePath).AbsoluteUri };
         }
         else
         {
             AddressEntry.Text = tab.Url;
-            BrowserWebView.Source = new UrlWebViewSource { Url = tab.Url };
+            ActiveWebView.Source = new UrlWebViewSource { Url = tab.Url };
         }
+    }
+
+    private WebView ActiveWebView => _activeTab?.IsPrivate == true ? _privateWebView : _normalWebView;
+
+    private PrivateSessionWebView CreatePrivateWebView()
+    {
+        var webView = new PrivateSessionWebView();
+        AttachWebViewEvents(webView);
+        return webView;
+    }
+
+    private void AttachWebViewEvents(WebView webView)
+    {
+        webView.Navigating += OnWebViewNavigating;
+        webView.Navigated += OnWebViewNavigated;
+    }
+
+    private static Task WaitForHandlerAsync(WebView webView)
+    {
+        if (webView.Handler is not null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        EventHandler handlerChanged = null!;
+        handlerChanged = (_, _) =>
+        {
+            webView.HandlerChanged -= handlerChanged;
+            completion.TrySetResult(true);
+        };
+        webView.HandlerChanged += handlerChanged;
+        return completion.Task;
+    }
+
+    private async Task ClearPrivateSessionDataAsync()
+    {
+#if ANDROID
+        // Android WebViews in one app share the process profile; clearing this also
+        // clears normal-tab cookies/storage, so private data cannot carry between modes.
+        await WaitForHandlerAsync(_privateWebView);
+        if (_normalWebView.Handler is null)
+        {
+            await WaitForHandlerAsync(_normalWebView);
+        }
+
+        foreach (var webView in new[] { _normalWebView, _privateWebView })
+        {
+            if (webView.Handler?.PlatformView is Android.Webkit.WebView platformWebView)
+            {
+                platformWebView.StopLoading();
+                platformWebView.ClearCache(true);
+                platformWebView.ClearFormData();
+                platformWebView.ClearHistory();
+            }
+        }
+
+        var cookieManager = Android.Webkit.CookieManager.Instance;
+        cookieManager?.RemoveAllCookies(null);
+        cookieManager?.Flush();
+        Android.Webkit.WebStorage.Instance?.DeleteAllData();
+#endif
+        _privateWebView.Source = null;
+        _privateWebView = CreatePrivateWebView();
     }
 
     private void NavigateActiveTabTo(string rawUrl)
@@ -114,10 +196,10 @@ public partial class MainPage : ContentPage
         }
 
         AddressEntry.Text = target.AbsoluteUri;
-        BrowserWebView.Source = new UrlWebViewSource { Url = target.AbsoluteUri };
+        ActiveWebView.Source = new UrlWebViewSource { Url = target.AbsoluteUri };
     }
 
-    private void OnAddressCompleted(object? sender, EventArgs e)
+    private async void OnAddressCompleted(object? sender, EventArgs e)
     {
         var input = AddressEntry.Text?.Trim();
         if (string.IsNullOrWhiteSpace(input))
@@ -131,7 +213,7 @@ public partial class MainPage : ContentPage
             if (_activeTab is not null)
             {
                 _activeTab.Url = "about:homepage";
-                ActivateTab(_activeTab);
+                await ActivateTabAsync(_activeTab);
             }
             return;
         }
@@ -157,18 +239,30 @@ public partial class MainPage : ContentPage
 
     private void OnWebViewNavigating(object? sender, WebNavigatingEventArgs e)
     {
+        var isActiveWebView = sender is WebView webView && webView == ActiveWebView;
         if (e.Url.StartsWith("file://", StringComparison.OrdinalIgnoreCase) &&
             _localHomepageFilePath is not null &&
             e.Url.Contains("Homepage", StringComparison.OrdinalIgnoreCase))
         {
-            StatusLabel.Text = _activeTab?.IsPrivate == true ? "Private Mode — Lightbringer Global" : "Loading Lightbringer Global...";
+            if (isActiveWebView)
+            {
+                StatusLabel.Text = _activeTab?.IsPrivate == true ? "Private Mode — Lightbringer Global" : "Loading Lightbringer Global...";
+            }
             return;
         }
 
         if (Uri.TryCreate(e.Url, UriKind.Absolute, out var uri) && !_uriValidator.IsAllowedNavigationUri(uri))
         {
             e.Cancel = true;
-            StatusLabel.Text = $"Blocked unsafe navigation: {uri.Scheme}";
+            if (isActiveWebView)
+            {
+                StatusLabel.Text = $"Blocked unsafe navigation: {uri.Scheme}";
+            }
+            return;
+        }
+
+        if (!isActiveWebView)
+        {
             return;
         }
 
@@ -183,7 +277,15 @@ public partial class MainPage : ContentPage
             StatusLabel.Text = $"Navigation failed: {e.Result}";
             var failedUri = Uri.TryCreate(e.Url, UriKind.Absolute, out var u) ? u : null;
             var html = BrowserErrorPageBuilder.BuildErrorPage(failedUri, e.Result.ToString());
-            BrowserWebView.Source = new HtmlWebViewSource { Html = html };
+            if (sender is WebView failedWebView)
+            {
+                failedWebView.Source = new HtmlWebViewSource { Html = html };
+            }
+            return;
+        }
+
+        if (sender is not WebView webView || webView != ActiveWebView)
+        {
             return;
         }
 
@@ -208,22 +310,22 @@ public partial class MainPage : ContentPage
 
     private void OnBackClicked(object? sender, EventArgs e)
     {
-        if (BrowserWebView.CanGoBack) BrowserWebView.GoBack();
+        if (ActiveWebView.CanGoBack) ActiveWebView.GoBack();
     }
 
     private void OnForwardClicked(object? sender, EventArgs e)
     {
-        if (BrowserWebView.CanGoForward) BrowserWebView.GoForward();
+        if (ActiveWebView.CanGoForward) ActiveWebView.GoForward();
     }
 
-    private void OnReloadClicked(object? sender, EventArgs e) => BrowserWebView.Reload();
+    private void OnReloadClicked(object? sender, EventArgs e) => ActiveWebView.Reload();
 
-    private void OnHomeClicked(object? sender, EventArgs e)
+    private async void OnHomeClicked(object? sender, EventArgs e)
     {
         if (_activeTab is not null)
         {
             _activeTab.Url = "about:homepage";
-            ActivateTab(_activeTab);
+            await ActivateTabAsync(_activeTab);
         }
     }
 
@@ -232,40 +334,47 @@ public partial class MainPage : ContentPage
         TabsOverlay.IsVisible = !TabsOverlay.IsVisible;
     }
 
-    private void OnNewTabClicked(object? sender, EventArgs e) => OpenNewTab("about:homepage", isPrivate: false);
+    private async void OnNewTabClicked(object? sender, EventArgs e) => await OpenNewTabAsync("about:homepage", isPrivate: false);
 
-    private void OnNewPrivateTabClicked(object? sender, EventArgs e) => OpenNewTab("about:homepage", isPrivate: true);
+    private async void OnNewPrivateTabClicked(object? sender, EventArgs e) => await OpenNewTabAsync("about:homepage", isPrivate: true);
 
-    private void OnTabSelected(object? sender, SelectionChangedEventArgs e)
+    private async void OnTabSelected(object? sender, SelectionChangedEventArgs e)
     {
         if (e.CurrentSelection.FirstOrDefault() is MobileTabItem tab)
         {
             TabsCollection.SelectedItem = null;
-            ActivateTab(tab);
+            await ActivateTabAsync(tab);
         }
     }
 
-    private void OnCloseTabItemClicked(object? sender, EventArgs e)
+    private async void OnCloseTabItemClicked(object? sender, EventArgs e)
     {
         if ((sender as Button)?.CommandParameter is not MobileTabItem tab)
         {
             return;
         }
 
+        var wasActivePrivateTab = _activeTab == tab && tab.IsPrivate;
+        var closingLastPrivateTab = tab.IsPrivate && _tabs.All(item => !item.IsPrivate || item == tab);
         _tabs.Remove(tab);
         if (_tabs.Count == 0)
         {
-            OpenNewTab("about:homepage", isPrivate: false);
+            await OpenNewTabAsync("about:homepage", isPrivate: false);
             return;
         }
 
         if (_activeTab == tab)
         {
-            ActivateTab(_tabs[^1]);
+            await ActivateTabAsync(_tabs[^1]);
         }
         else
         {
             TabsButton.Text = _tabs.Count.ToString();
+        }
+
+        if (closingLastPrivateTab && !wasActivePrivateTab && _activeTab?.IsPrivate != true)
+        {
+            await ClearPrivateSessionDataAsync();
         }
     }
 

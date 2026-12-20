@@ -50,6 +50,7 @@ public interface IAdminAuthService
     Task<AdminAuthResult> RebindTotpAsync(string currentTotpCode, AdminSetupChallenge newChallenge, string newVerificationCode, CancellationToken ct = default);
 
     void TouchActivity();
+    bool TryTouchActivity();
     bool CheckAndEnforceInactivityTimeout();
     Task LockSessionAsync(string reason = "manual", CancellationToken ct = default);
 }

@@ -46,7 +46,8 @@ public sealed class M7AdminServicesTests : IDisposable
     public async Task FeatureRegistry_BlocksDisablingMandatorySecurityFlags(string flagId)
     {
         var audit = new AuditLogger(_factory);
-        var registry = new FeatureRegistryService(_factory, audit);
+        var auth = await CreateUnlockedAuthAsync(audit);
+        var registry = new FeatureRegistryService(_factory, audit, auth);
         await registry.EnsureSeededAsync();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -60,7 +61,8 @@ public sealed class M7AdminServicesTests : IDisposable
     public async Task FeatureRegistry_ToggleAndRollback_RestoresPreviousStateAndLogsAudit()
     {
         var audit = new AuditLogger(_factory);
-        var registry = new FeatureRegistryService(_factory, audit);
+        var auth = await CreateUnlockedAuthAsync(audit);
+        var registry = new FeatureRegistryService(_factory, audit, auth);
         await registry.EnsureSeededAsync();
 
         Assert.True(await registry.SetFlagEnabledAsync("experimental.diagnostics_verbose", true, "Founder"));
@@ -78,6 +80,17 @@ public sealed class M7AdminServicesTests : IDisposable
         var logs = await audit.GetLogsAsync();
         Assert.Contains(logs, l => l.Action == "FEATURE_FLAG_UPDATED" && l.Target == "experimental.diagnostics_verbose");
         Assert.Contains(logs, l => l.Action == "FEATURE_FLAG_ROLLBACK" && l.Target == "experimental.diagnostics_verbose");
+    }
+
+    private async Task<AdminAuthService> CreateUnlockedAuthAsync(AuditLogger audit)
+    {
+        var auth = new AdminAuthService(_factory, audit);
+        var challenge = auth.CreateSetupChallenge();
+        var setup = await auth.ActivateSetupAsync(
+            challenge,
+            new OtpNet.Totp(OtpNet.Base32Encoding.ToBytes(challenge.Base32Secret)).ComputeTotp());
+        Assert.True(setup.Success);
+        return auth;
     }
 
     [Fact]

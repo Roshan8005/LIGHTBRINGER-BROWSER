@@ -46,8 +46,14 @@ public sealed class AdminPanelIntegrationTests : IDisposable
         var audit = new AuditLogger(_factory);
         var auth = new AdminAuthService(_factory, audit);
         var uriValidator = new SecureUriValidator();
-        var tasksService = new DailyTaskAdminService(_factory, _paths, uriValidator, audit);
-        var announcementService = new AdminAnnouncementService(_factory, _paths, uriValidator, audit);
+        var tasksService = new DailyTaskAdminService(_factory, _paths, uriValidator, audit, auth);
+        var announcementService = new AdminAnnouncementService(_factory, _paths, uriValidator, audit, auth);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => tasksService.SaveTaskAsync(new DailyTaskEntity
+        {
+            Id = "unauthorized-task",
+            Title = "Must not be saved"
+        }));
 
         // 1. Setup admin TOTP
         var challenge = auth.CreateSetupChallenge();

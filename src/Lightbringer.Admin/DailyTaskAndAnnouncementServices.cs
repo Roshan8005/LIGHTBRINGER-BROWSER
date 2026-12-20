@@ -17,17 +17,20 @@ public sealed class DailyTaskAdminService : IDailyTaskAdminService
     private readonly IBrowserPaths _browserPaths;
     private readonly ISecureUriValidator _uriValidator;
     private readonly IAuditLogger _auditLogger;
+    private readonly IAdminAuthService _authService;
 
     public DailyTaskAdminService(
         IDbContextFactory<LightbringerDbContext> dbFactory,
         IBrowserPaths browserPaths,
         ISecureUriValidator uriValidator,
-        IAuditLogger auditLogger)
+        IAuditLogger auditLogger,
+        IAdminAuthService authService)
     {
         _dbFactory = dbFactory;
         _browserPaths = browserPaths;
         _uriValidator = uriValidator;
         _auditLogger = auditLogger;
+        _authService = authService;
     }
 
     public async Task EnsureSeededAsync(CancellationToken ct = default)
@@ -73,6 +76,7 @@ public sealed class DailyTaskAdminService : IDailyTaskAdminService
 
     public async Task SaveTaskAsync(DailyTaskEntity task, string actor = "admin", CancellationToken ct = default)
     {
+        EnsureAdminSession();
         ArgumentNullException.ThrowIfNull(task);
         ArgumentException.ThrowIfNullOrWhiteSpace(task.Title);
 
@@ -123,6 +127,7 @@ public sealed class DailyTaskAdminService : IDailyTaskAdminService
 
     public async Task DeleteTaskAsync(string taskId, string actor = "admin", CancellationToken ct = default)
     {
+        EnsureAdminSession();
         ArgumentException.ThrowIfNullOrWhiteSpace(taskId);
         await using var db = await _dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
         var existing = await db.DailyTasks.FirstOrDefaultAsync(t => t.Id == taskId, ct).ConfigureAwait(false);
@@ -139,6 +144,7 @@ public sealed class DailyTaskAdminService : IDailyTaskAdminService
 
     public async Task MoveTaskAsync(string taskId, int delta, string actor = "admin", CancellationToken ct = default)
     {
+        EnsureAdminSession();
         await using var db = await _dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
         var all = await db.DailyTasks.OrderBy(t => t.SortOrder).ThenBy(t => t.Id).ToListAsync(ct).ConfigureAwait(false);
         var index = all.FindIndex(t => t.Id == taskId);
@@ -230,6 +236,14 @@ public sealed class DailyTaskAdminService : IDailyTaskAdminService
         var digits = new string((label ?? string.Empty).Where(char.IsDigit).ToArray());
         return int.TryParse(digits, out var val) ? val : 10;
     }
+
+    private void EnsureAdminSession()
+    {
+        if (!_authService.TryTouchActivity())
+        {
+            throw new UnauthorizedAccessException("Admin session is locked or expired.");
+        }
+    }
 }
 
 /// <summary>
@@ -243,17 +257,20 @@ public sealed class AdminAnnouncementService : IAdminAnnouncementService
     private readonly IBrowserPaths _browserPaths;
     private readonly ISecureUriValidator _uriValidator;
     private readonly IAuditLogger _auditLogger;
+    private readonly IAdminAuthService _authService;
 
     public AdminAnnouncementService(
         IDbContextFactory<LightbringerDbContext> dbFactory,
         IBrowserPaths browserPaths,
         ISecureUriValidator uriValidator,
-        IAuditLogger auditLogger)
+        IAuditLogger auditLogger,
+        IAdminAuthService authService)
     {
         _dbFactory = dbFactory;
         _browserPaths = browserPaths;
         _uriValidator = uriValidator;
         _auditLogger = auditLogger;
+        _authService = authService;
     }
 
     public async Task<IReadOnlyList<AdminAnnouncementEntity>> GetAllAsync(CancellationToken ct = default)
@@ -268,6 +285,7 @@ public sealed class AdminAnnouncementService : IAdminAnnouncementService
 
     public async Task SaveAnnouncementAsync(AdminAnnouncementEntity announcement, string actor = "admin", CancellationToken ct = default)
     {
+        EnsureAdminSession();
         ArgumentNullException.ThrowIfNull(announcement);
         ArgumentException.ThrowIfNullOrWhiteSpace(announcement.Title);
         ArgumentException.ThrowIfNullOrWhiteSpace(announcement.Message);
@@ -321,6 +339,7 @@ public sealed class AdminAnnouncementService : IAdminAnnouncementService
 
     public async Task DeleteAnnouncementAsync(long id, string actor = "admin", CancellationToken ct = default)
     {
+        EnsureAdminSession();
         await using var db = await _dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
         var existing = await db.AdminAnnouncements.FirstOrDefaultAsync(a => a.Id == id, ct).ConfigureAwait(false);
         if (existing is null)
@@ -331,6 +350,14 @@ public sealed class AdminAnnouncementService : IAdminAnnouncementService
         db.AdminAnnouncements.Remove(existing);
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
         await _auditLogger.LogAsync(actor, "admin.announcement_changed", id.ToString(), JsonSerializer.Serialize(new { action = "deleted" }), ct).ConfigureAwait(false);
+    }
+
+    private void EnsureAdminSession()
+    {
+        if (!_authService.TryTouchActivity())
+        {
+            throw new UnauthorizedAccessException("Admin session is locked or expired.");
+        }
     }
 
     public async Task<string> ExportAnnouncementsFeedAsync(string? targetPath = null, CancellationToken ct = default)

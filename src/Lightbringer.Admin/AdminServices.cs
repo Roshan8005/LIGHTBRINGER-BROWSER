@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Lightbringer.Core.Entities;
 using Lightbringer.Core.Services;
 using Lightbringer.Storage;
@@ -11,6 +12,20 @@ namespace Lightbringer.Admin;
 /// </summary>
 public sealed class AuditLogger : IAuditLogger
 {
+    private const int MaxDetailLength = 512;
+    private static readonly Regex SensitiveKeyValuePattern = new(
+        """(?<key>["']?(?:secret|token|password|otp|totp|code|recovery)[A-Za-z0-9_-]*["']?)(?<separator>\s*[:=]\s*)(?:"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|\[[^\]]*\]|\{[^}]*\}|[^,\s;&}]+)""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex BasicAuthPattern = new(
+        """(?<scheme>https?://)[^/@\s:]+:[^/@\s]+@""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex UrlQueryPattern = new(
+        """(?<url>\bhttps?://[^\s"'<>?#]+)\?[^\s"'<>#]*""",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex SixDigitCodePattern = new(
+        """(?<!\d)\d{6}(?!\d)""",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
     private readonly IDbContextFactory<LightbringerDbContext> _dbFactory;
 
     public AuditLogger(IDbContextFactory<LightbringerDbContext> dbFactory)
@@ -30,7 +45,7 @@ public sealed class AuditLogger : IAuditLogger
             Actor = actor.Trim(),
             Action = action.Trim(),
             Target = target.Trim(),
-            DetailJson = detailJson,
+            DetailJson = Redact(detailJson, action),
             CreatedUtc = DateTimeOffset.UtcNow.ToString("O")
         });
 
@@ -52,6 +67,32 @@ public sealed class AuditLogger : IAuditLogger
             .Take(limit)
             .ToListAsync(ct)
             .ConfigureAwait(false);
+    }
+
+    public static string? Redact(string? details) => Redact(details, action: null);
+
+    private static string? Redact(string? details, string? action)
+    {
+        if (details is null)
+        {
+            return null;
+        }
+
+        var redacted = SensitiveKeyValuePattern.Replace(
+            details,
+            match => $"{match.Groups["key"].Value}{match.Groups["separator"].Value}\"[REDACTED]\"");
+        redacted = BasicAuthPattern.Replace(redacted, "${scheme}[REDACTED]@");
+        redacted = UrlQueryPattern.Replace(redacted, "${url}?[REDACTED]");
+
+        if (action?.Contains("auth", StringComparison.OrdinalIgnoreCase) == true ||
+            action?.Contains("login", StringComparison.OrdinalIgnoreCase) == true ||
+            action?.Contains("totp", StringComparison.OrdinalIgnoreCase) == true ||
+            action?.Contains("recovery", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            redacted = SixDigitCodePattern.Replace(redacted, "[REDACTED]");
+        }
+
+        return redacted.Length > MaxDetailLength ? redacted[..MaxDetailLength] : redacted;
     }
 }
 
@@ -129,12 +170,17 @@ public sealed class FeatureRegistryService : IFeatureRegistry
 
     private readonly IDbContextFactory<LightbringerDbContext> _dbFactory;
     private readonly IAuditLogger _auditLogger;
+    private readonly IAdminAuthService _authService;
     private FlagSnapshot? _lastSnapshot;
 
-    public FeatureRegistryService(IDbContextFactory<LightbringerDbContext> dbFactory, IAuditLogger auditLogger)
+    public FeatureRegistryService(
+        IDbContextFactory<LightbringerDbContext> dbFactory,
+        IAuditLogger auditLogger,
+        IAdminAuthService authService)
     {
         _dbFactory = dbFactory;
         _auditLogger = auditLogger;
+        _authService = authService;
     }
 
     public bool CanRollbackLastChange => _lastSnapshot is not null;
@@ -180,6 +226,7 @@ public sealed class FeatureRegistryService : IFeatureRegistry
 
     public async Task<bool> SetFlagEnabledAsync(string featureId, bool enabled, string actor, CancellationToken ct = default)
     {
+        EnsureAdminSession();
         ArgumentException.ThrowIfNullOrWhiteSpace(featureId);
         ArgumentException.ThrowIfNullOrWhiteSpace(actor);
 
@@ -224,6 +271,7 @@ public sealed class FeatureRegistryService : IFeatureRegistry
 
     public async Task<bool> RollbackLastChangeAsync(string actor, CancellationToken ct = default)
     {
+        EnsureAdminSession();
         ArgumentException.ThrowIfNullOrWhiteSpace(actor);
         if (_lastSnapshot is null)
         {
@@ -253,5 +301,13 @@ public sealed class FeatureRegistryService : IFeatureRegistry
             ct).ConfigureAwait(false);
 
         return true;
+    }
+
+    private void EnsureAdminSession()
+    {
+        if (!_authService.TryTouchActivity())
+        {
+            throw new UnauthorizedAccessException("Admin session is locked or expired.");
+        }
     }
 }

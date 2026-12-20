@@ -121,7 +121,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (_authService.IsSessionUnlocked)
+        if (_authService.TryTouchActivity())
         {
             await EnterDashboardAsync();
             return;
@@ -166,7 +166,11 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
         IsSetupState = false;
         IsLoginState = false;
         IsDashboardState = true;
-        _authService.TouchActivity();
+        if (!_authService.TryTouchActivity())
+        {
+            await EnterLoginGateAsync();
+            return;
+        }
 
         await _taskService.EnsureSeededAsync();
         await RefreshDashboardDataAsync();
@@ -252,7 +256,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RefreshDashboardDataAsync()
     {
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         DailyTasks = new ObservableCollection<DailyTaskEntity>(await _taskService.GetAllTasksAsync());
         Announcements = new ObservableCollection<AdminAnnouncementEntity>(await _announcementService.GetAllAsync());
         FeatureFlags = new ObservableCollection<FeatureFlagEntity>(await _featureRegistry.GetAllFlagsAsync());
@@ -290,7 +294,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task SaveTaskAsync()
     {
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         try
         {
             var entity = new DailyTaskEntity
@@ -321,7 +325,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     private async Task DeleteTaskAsync(DailyTaskEntity? task)
     {
         if (task is null) return;
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         await _taskService.DeleteTaskAsync(task.Id, "admin");
         await RefreshDashboardDataAsync();
         PrepareNewTaskForm();
@@ -332,7 +336,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     private async Task ToggleTaskEnabledAsync(DailyTaskEntity? task)
     {
         if (task is null) return;
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         task.IsEnabled = !task.IsEnabled;
         await _taskService.SaveTaskAsync(task, "admin");
         await RefreshDashboardDataAsync();
@@ -343,7 +347,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     private async Task MoveTaskUpAsync(DailyTaskEntity? task)
     {
         if (task is null) return;
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         await _taskService.MoveTaskAsync(task.Id, -1, "admin");
         await RefreshDashboardDataAsync();
     }
@@ -352,7 +356,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     private async Task MoveTaskDownAsync(DailyTaskEntity? task)
     {
         if (task is null) return;
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         await _taskService.MoveTaskAsync(task.Id, 1, "admin");
         await RefreshDashboardDataAsync();
     }
@@ -360,7 +364,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ExportTasksFeedAsync()
     {
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         var path = SaveJsonFilePicker?.Invoke("Export Daily Tasks Feed JSON", "tasks-feed.json");
         if (string.IsNullOrWhiteSpace(path)) return;
         var saved = await _taskService.ExportTasksFeedAsync(path);
@@ -393,7 +397,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task SaveAnnouncementAsync()
     {
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         try
         {
             var entity = new AdminAnnouncementEntity
@@ -420,7 +424,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     private async Task DeleteAnnouncementAsync(AdminAnnouncementEntity? item)
     {
         if (item is null) return;
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         await _announcementService.DeleteAnnouncementAsync(item.Id, "admin");
         await RefreshDashboardDataAsync();
         PrepareNewAnnouncementForm();
@@ -431,7 +435,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     private async Task ToggleAnnouncementActiveAsync(AdminAnnouncementEntity? item)
     {
         if (item is null) return;
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         item.IsActive = !item.IsActive;
         await _announcementService.SaveAnnouncementAsync(item, "admin");
         await RefreshDashboardDataAsync();
@@ -440,7 +444,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ExportUpdatesFeedAsync()
     {
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         var path = SaveJsonFilePicker?.Invoke("Export Updates & Announcements JSON", "updates-feed.json");
         if (string.IsNullOrWhiteSpace(path)) return;
         var saved = await _announcementService.ExportAnnouncementsFeedAsync(path);
@@ -451,7 +455,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     private async Task ToggleFlagAsync(FeatureFlagEntity? flag)
     {
         if (flag is null) return;
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         var changed = await _featureRegistry.SetFlagEnabledAsync(flag.FeatureId, !flag.Enabled, "admin");
         StatusBanner = changed
             ? $"Updated feature flag '{flag.FeatureId}'."
@@ -462,7 +466,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RollbackLastFlagAsync()
     {
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         await _featureRegistry.RollbackLastChangeAsync("admin");
         await RefreshDashboardDataAsync();
         StatusBanner = "Rolled back last feature flag change.";
@@ -471,7 +475,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void OpenControlCenter()
     {
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         _windowService.OpenControlCenterWindow();
     }
 
@@ -485,7 +489,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RegenerateRecoveryCodesAsync()
     {
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         var codes = await _authService.RegenerateRecoveryCodesAsync(SecurityCurrentTotpCode);
         if (codes is null)
         {
@@ -513,7 +517,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void StartRebindTotp()
     {
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
         _pendingRebindChallenge = _authService.CreateSetupChallenge();
         RebindSecretKey = _pendingRebindChallenge.Base32Secret;
         RebindQrImage = ToBitmapImage(_pendingRebindChallenge.QrPngBytes);
@@ -527,7 +531,7 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
     private async Task ConfirmRebindTotpAsync()
     {
         if (_pendingRebindChallenge is null) return;
-        _authService.TouchActivity();
+        if (!RequireActiveSession()) return;
 
         var result = await _authService.RebindTotpAsync(SecurityCurrentTotpCode, _pendingRebindChallenge, RebindNewTotpCode);
         if (!result.Success)
@@ -568,6 +572,22 @@ public sealed partial class AdminPanelViewModel : ObservableObject, IDisposable
             _ = EnterLoginGateAsync();
             LoginError = "Session locked automatically after 30 minutes of inactivity.";
         }
+    }
+
+    private bool RequireActiveSession()
+    {
+        if (_authService.TryTouchActivity())
+        {
+            return true;
+        }
+
+        _timer.Stop();
+        IsSetupState = false;
+        IsDashboardState = false;
+        IsLoginState = true;
+        LoginCode = string.Empty;
+        LoginError = "Admin session expired. Enter your TOTP code to continue.";
+        return false;
     }
 
     private void UpdateLockoutText()

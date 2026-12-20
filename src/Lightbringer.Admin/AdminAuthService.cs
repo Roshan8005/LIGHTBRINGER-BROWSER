@@ -372,6 +372,11 @@ public sealed class AdminAuthService : IAdminAuthService
 
     public async Task<IReadOnlyList<string>?> RegenerateRecoveryCodesAsync(string currentTotpCode, CancellationToken ct = default)
     {
+        if (!IsSessionUnlocked)
+        {
+            return null;
+        }
+
         var now = _timeProvider.GetUtcNow();
         await using var db = await _dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
         var auth = await db.AdminAuth.FirstOrDefaultAsync(a => a.Id == 1, ct).ConfigureAwait(false);
@@ -402,6 +407,7 @@ public sealed class AdminAuthService : IAdminAuthService
 
         auth.UpdatedUtc = now.ToString("O");
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
+        TouchActivity();
 
         await _auditLogger.LogAsync(
             DefaultAccountName,
@@ -416,6 +422,11 @@ public sealed class AdminAuthService : IAdminAuthService
     public async Task<AdminAuthResult> RebindTotpAsync(string currentTotpCode, AdminSetupChallenge newChallenge, string newVerificationCode, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(newChallenge);
+        if (!IsSessionUnlocked)
+        {
+            return new AdminAuthResult(false, "Admin session is locked or expired.");
+        }
+
         var now = _timeProvider.GetUtcNow();
 
         await using var db = await _dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
@@ -455,8 +466,7 @@ public sealed class AdminAuthService : IAdminAuthService
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
 
-        _isSessionUnlocked = true;
-        _lastActivityUtc = now;
+        TouchActivity();
 
         await _auditLogger.LogAsync(
             DefaultAccountName,
@@ -474,6 +484,17 @@ public sealed class AdminAuthService : IAdminAuthService
         {
             _lastActivityUtc = _timeProvider.GetUtcNow();
         }
+    }
+
+    public bool TryTouchActivity()
+    {
+        if (!IsSessionUnlocked)
+        {
+            return false;
+        }
+
+        TouchActivity();
+        return true;
     }
 
     public bool CheckAndEnforceInactivityTimeout()

@@ -3,6 +3,7 @@ using Lightbringer.Core.Services;
 using Lightbringer.Storage;
 using Microsoft.EntityFrameworkCore;
 using OtpNet;
+using System.Text;
 using Xunit;
 
 namespace Lightbringer.UnitTests;
@@ -34,6 +35,21 @@ public sealed class AdminTotpAuthUnitTests : IDisposable
         private readonly DbContextOptions<LightbringerDbContext> _options;
         public TestDbContextFactory(DbContextOptions<LightbringerDbContext> options) => _options = options;
         public LightbringerDbContext CreateDbContext() => new(_options);
+    }
+
+    private sealed class ManualTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        private DateTimeOffset _utcNow = utcNow;
+
+        public override DateTimeOffset GetUtcNow() => _utcNow;
+
+        public void Advance(TimeSpan amount) => _utcNow += amount;
+    }
+
+    private sealed class TestSecretProtector : ISecretProtector
+    {
+        public string Protect(string plaintext) => Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintext));
+        public string Unprotect(string protectedData) => Encoding.UTF8.GetString(Convert.FromBase64String(protectedData));
     }
 
     [Fact]
@@ -93,7 +109,7 @@ public sealed class AdminTotpAuthUnitTests : IDisposable
     public async Task RecoveryCodes_HashAndEnforceSingleUse()
     {
         var audit = new AuditLogger(_factory);
-        var auth = new AdminAuthService(_factory, audit);
+        var auth = new AdminAuthService(_factory, audit, secretProtector: new TestSecretProtector());
         var challenge = auth.CreateSetupChallenge();
         var totp = new Totp(Base32Encoding.ToBytes(challenge.Base32Secret));
 
@@ -119,7 +135,7 @@ public sealed class AdminTotpAuthUnitTests : IDisposable
     public async Task LoginWithTotp_EnforcesFiveStrikeLockout()
     {
         var audit = new AuditLogger(_factory);
-        var auth = new AdminAuthService(_factory, audit);
+        var auth = new AdminAuthService(_factory, audit, secretProtector: new TestSecretProtector());
         var challenge = auth.CreateSetupChallenge();
         var totp = new Totp(Base32Encoding.ToBytes(challenge.Base32Secret));
 
@@ -144,6 +160,60 @@ public sealed class AdminTotpAuthUnitTests : IDisposable
         var blockedValid = await auth.LoginWithTotpAsync(totp.ComputeTotp());
         Assert.False(blockedValid.Success);
         Assert.True(blockedValid.IsLockedOut);
+    }
+
+    [Fact]
+    public async Task TryTouchActivity_ExtendsSessionUntilThirtyMinutesOfInactivity()
+    {
+        var now = new DateTimeOffset(2026, 12, 19, 10, 0, 15, TimeSpan.Zero);
+        var timeProvider = new ManualTimeProvider(now);
+        var audit = new AuditLogger(_factory);
+        var auth = new AdminAuthService(_factory, audit, timeProvider, new TestSecretProtector());
+        var challenge = auth.CreateSetupChallenge();
+        var totp = new Totp(Base32Encoding.ToBytes(challenge.Base32Secret));
+
+        var setup = await auth.ActivateSetupAsync(challenge, totp.ComputeTotp(now.UtcDateTime));
+        Assert.True(setup.Success);
+
+        timeProvider.Advance(TimeSpan.FromMinutes(29));
+        Assert.True(auth.TryTouchActivity());
+        Assert.Equal(timeProvider.GetUtcNow(), auth.LastActivityUtc);
+
+        timeProvider.Advance(TimeSpan.FromMinutes(29));
+        Assert.True(auth.TryTouchActivity());
+        timeProvider.Advance(AdminAuthService.SessionInactivityTimeout);
+        Assert.False(auth.TryTouchActivity());
+        Assert.False(auth.IsSessionUnlocked);
+        Assert.Null(await auth.RegenerateRecoveryCodesAsync(totp.ComputeTotp(timeProvider.GetUtcNow().UtcDateTime)));
+    }
+
+    [Fact]
+    public async Task AuditLogger_RedactsSecretsCodesUrlsAndCapsStoredDetails()
+    {
+        var audit = new AuditLogger(_factory);
+        const string details = """{"secret":"secret-value","token":"token-value","password":"password-value","totp":"123456","recoveryCodes":["recovery-value"],"url":"https://alice:pass@example.com/path?token=url-token&x=1","submitted":"654321"}""";
+
+        await audit.LogAsync("admin", "admin.login_fail", "admin_auth", details);
+        var stored = Assert.Single(await audit.GetLogsAsync());
+        Assert.DoesNotContain("secret-value", stored.DetailJson);
+        Assert.DoesNotContain("token-value", stored.DetailJson);
+        Assert.DoesNotContain("password-value", stored.DetailJson);
+        Assert.DoesNotContain("123456", stored.DetailJson);
+        Assert.DoesNotContain("654321", stored.DetailJson);
+        Assert.DoesNotContain("alice:pass@", stored.DetailJson);
+        Assert.DoesNotContain("url-token", stored.DetailJson);
+        Assert.Contains("[REDACTED]", stored.DetailJson);
+
+        await audit.LogAsync("admin", "admin.setting_changed", "setting", new string('x', 600));
+        var capped = (await audit.GetLogsAsync()).OrderByDescending(entry => entry.Id).First();
+        Assert.Equal(512, capped.DetailJson?.Length);
+
+        var truncatedSensitive = $"password:\"{new string('s', 600)}";
+        var cappedSensitive = AuditLogger.Redact(truncatedSensitive);
+        Assert.NotNull(cappedSensitive);
+        Assert.True(cappedSensitive.Length <= 512);
+        Assert.Contains("[REDACTED]", cappedSensitive);
+        Assert.DoesNotContain(new string('s', 10), cappedSensitive);
     }
 
     public void Dispose()
