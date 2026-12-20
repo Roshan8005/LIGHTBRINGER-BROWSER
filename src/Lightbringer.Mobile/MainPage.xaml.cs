@@ -69,6 +69,11 @@ public partial class MainPage : ContentPage
 
     private void OpenNewTab(string url, bool isPrivate)
     {
+        if (isPrivate)
+        {
+            ClearPrivateBrowsingData();
+        }
+
         var tab = new MobileTabItem
         {
             Url = url,
@@ -81,6 +86,12 @@ public partial class MainPage : ContentPage
 
     private void ActivateTab(MobileTabItem tab)
     {
+        var leavingPrivate = _activeTab?.IsPrivate == true && !tab.IsPrivate;
+        if (leavingPrivate || tab.IsPrivate)
+        {
+            ClearPrivateBrowsingData();
+        }
+
         _activeTab = tab;
         TabsButton.Text = _tabs.Count.ToString();
         TabsOverlay.IsVisible = false;
@@ -253,6 +264,11 @@ public partial class MainPage : ContentPage
         }
 
         _tabs.Remove(tab);
+        if (tab.IsPrivate)
+        {
+            ClearPrivateBrowsingData();
+        }
+
         if (_tabs.Count == 0)
         {
             OpenNewTab("about:homepage", isPrivate: false);
@@ -293,5 +309,30 @@ public partial class MainPage : ContentPage
     {
         var adminPage = _services.GetRequiredService<AdminPage>();
         await Navigation.PushAsync(adminPage);
+    }
+
+    /// <summary>
+    /// Clears cookies, cache, form data, and DOM storage when entering, switching, or closing
+    /// private tabs. Note: MAUI's single-WebView host shares one process/cookie store across
+    /// simultaneous tabs on Android/iOS, so private data is swept on every private boundary.
+    /// </summary>
+    private void ClearPrivateBrowsingData()
+    {
+#if ANDROID
+        Android.Webkit.CookieManager.Instance?.RemoveAllCookies(null);
+        Android.Webkit.CookieManager.Instance?.Flush();
+        Android.Webkit.WebStorage.Instance?.DeleteAllData();
+        if (BrowserWebView.Handler?.PlatformView is Android.Webkit.WebView nativeWebView)
+        {
+            nativeWebView.ClearCache(true);
+            nativeWebView.ClearFormData();
+            nativeWebView.ClearHistory();
+        }
+#elif IOS
+        WebKit.WKWebsiteDataStore.DefaultDataStore.RemoveDataOfTypes(
+            WebKit.WKWebsiteDataStore.AllWebsiteDataTypes,
+            Foundation.NSDate.DistantPast,
+            () => { });
+#endif
     }
 }

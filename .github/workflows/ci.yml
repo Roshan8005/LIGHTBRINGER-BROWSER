@@ -10,8 +10,8 @@ jobs:
   build-and-test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
       - name: Restore & Vulnerability Check
@@ -22,3 +22,7 @@ jobs:
         run: dotnet build Lightbringer.sln -c Release --no-restore
       - name: Run Unit Tests
         run: dotnet test tests/Lightbringer.UnitTests -c Release --no-build --verbosity normal
+      - name: Run Integration Tests
+        run: dotnet test tests/Lightbringer.Integration -c Release --no-build --verbosity normal
+      # Lightbringer.UITests (FlaUI.UIA3) requires an interactive Windows desktop/WebView2 session
+      # and is executed locally against the built binary rather than on headless windows-latest runners.
