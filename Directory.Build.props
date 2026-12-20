@@ -2,8 +2,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <LangVersion>14</LangVersion>
-    <Version>1.0.1</Version>
-    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <Version>1.0.2</Version>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
     <Authors>Roshan Kumar Sah</Authors>
     <Company>Roshan Kumar Sah</Company>
     <Copyright>Copyright (c) 2026 Roshan Kumar Sah. Licensed under Apache-2.0.</Copyright>

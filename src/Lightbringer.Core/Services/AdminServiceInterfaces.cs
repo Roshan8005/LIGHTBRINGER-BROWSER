@@ -51,6 +51,7 @@ public interface IAdminAuthService
 
     void TouchActivity();
     bool CheckAndEnforceInactivityTimeout();
+    void EnsureSessionUnlocked();
     Task LockSessionAsync(string reason = "manual", CancellationToken ct = default);
 }
 

@@ -18,6 +18,15 @@ public partial class AdminPage : ContentPage
         Loaded += OnLoaded;
     }
 
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        if (await _authService.IsConfiguredAsync() && !_authService.IsSessionUnlocked)
+        {
+            ShowView(login: true);
+        }
+    }
+
     private async void OnLoaded(object? sender, EventArgs e)
     {
         if (!await _authService.IsConfiguredAsync())
@@ -123,6 +132,14 @@ public partial class AdminPage : ContentPage
 
     private async void OnToggleTaskClicked(object? sender, EventArgs e)
     {
+        if (!_authService.IsSessionUnlocked)
+        {
+            LoginErrorLabel.Text = "Session expired after 30 minutes of inactivity. Please unlock again.";
+            ShowView(login: true);
+            return;
+        }
+
+        _authService.TouchActivity();
         if ((sender as Button)?.CommandParameter is not DailyTaskEntity task) return;
         task.IsEnabled = !task.IsEnabled;
         await _taskService.SaveTaskAsync(task, "admin");

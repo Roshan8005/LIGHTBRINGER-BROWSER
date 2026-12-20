@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Lightbringer.Core.Entities;
 using Lightbringer.Core.Services;
 using Lightbringer.Storage;
@@ -9,13 +10,52 @@ namespace Lightbringer.Admin;
 /// <summary>
 /// Append-only audit logger for administrative and security-relevant events (no delete/edit API).
 /// </summary>
-public sealed class AuditLogger : IAuditLogger
+public sealed partial class AuditLogger : IAuditLogger
 {
+    public const int MaxDetailLength = 512;
+
+    private static readonly Regex SensitiveJsonPairRegex = SensitiveJsonPairPattern();
+    private static readonly Regex SensitiveKvPairRegex = SensitiveKvPairPattern();
+    private static readonly Regex BasicAuthUrlRegex = BasicAuthUrlPattern();
+    private static readonly Regex UrlQueryRegex = UrlQueryPattern();
+    private static readonly Regex SixDigitCodeRegex = SixDigitCodePattern();
+
     private readonly IDbContextFactory<LightbringerDbContext> _dbFactory;
 
     public AuditLogger(IDbContextFactory<LightbringerDbContext> dbFactory)
     {
         _dbFactory = dbFactory;
+    }
+
+    public static string? Redact(string? details, string? action = null)
+    {
+        if (string.IsNullOrEmpty(details))
+        {
+            return details;
+        }
+
+        var result = SensitiveJsonPairRegex.Replace(details, m => $"{m.Groups[1].Value}\"[REDACTED]\"");
+        result = SensitiveKvPairRegex.Replace(result, m => $"{m.Groups[1].Value}[REDACTED]");
+        result = BasicAuthUrlRegex.Replace(result, "$1[REDACTED]@");
+        result = UrlQueryRegex.Replace(result, "?[REDACTED]");
+
+        if (!string.IsNullOrWhiteSpace(action) &&
+            (action.Contains("login", StringComparison.OrdinalIgnoreCase) ||
+             action.Contains("setup", StringComparison.OrdinalIgnoreCase) ||
+             action.Contains("totp", StringComparison.OrdinalIgnoreCase) ||
+             action.Contains("recovery", StringComparison.OrdinalIgnoreCase) ||
+             action.Contains("auth", StringComparison.OrdinalIgnoreCase)))
+        {
+            result = SixDigitCodeRegex.Replace(result, "[REDACTED_CODE]");
+        }
+
+        const string truncatedSuffix = "...[TRUNCATED]";
+        if (result.Length > MaxDetailLength)
+        {
+            result = result[..(MaxDetailLength - truncatedSuffix.Length)] + truncatedSuffix;
+        }
+
+        return result;
     }
 
     public async Task LogAsync(string actor, string action, string target, string? detailJson = null, CancellationToken ct = default)
@@ -24,18 +64,36 @@ public sealed class AuditLogger : IAuditLogger
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
         ArgumentException.ThrowIfNullOrWhiteSpace(target);
 
+        var safeTarget = Redact(target.Trim(), action) ?? target.Trim();
+        var safeDetail = Redact(detailJson, action);
+
         await using var db = await _dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
         db.AuditLogs.Add(new AuditLogEntity
         {
             Actor = actor.Trim(),
             Action = action.Trim(),
-            Target = target.Trim(),
-            DetailJson = detailJson,
+            Target = safeTarget,
+            DetailJson = safeDetail,
             CreatedUtc = DateTimeOffset.UtcNow.ToString("O")
         });
 
         await db.SaveChangesAsync(ct).ConfigureAwait(false);
     }
+
+    [GeneratedRegex("(\"(?:[^\"]*(?:secret|token|password|otp|totp|code|recovery)[^\"]*)\"\\s*:\\s*)(?:\"[^\"]*\"|\\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SensitiveJsonPairPattern();
+
+    [GeneratedRegex("((?:secret|token|password|otp|totp|code|recovery)\\s*[=:]\\s*)[^\\s,;\"'}]+", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SensitiveKvPairPattern();
+
+    [GeneratedRegex("(https?://)[^/@\\s]+:[^/@\\s]+@", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BasicAuthUrlPattern();
+
+    [GeneratedRegex("\\?[^\\s\"'#]+", RegexOptions.CultureInvariant)]
+    private static partial Regex UrlQueryPattern();
+
+    [GeneratedRegex("\\b\\d{6}\\b", RegexOptions.CultureInvariant)]
+    private static partial Regex SixDigitCodePattern();
 
     public async Task<IReadOnlyList<AuditLogEntity>> GetLogsAsync(string? actionFilter = null, int limit = 200, CancellationToken ct = default)
     {
