@@ -163,7 +163,7 @@ public partial class MainPage : ContentPage
         }
 
         var q = Uri.EscapeDataString(input);
-        return new Uri($"https://duckduckgo.com/?q={q}");
+        return new Uri($"http://127.0.0.1:8787/?q={q}");
     }
 
     private void OnWebViewNavigating(object? sender, WebNavigatingEventArgs e)

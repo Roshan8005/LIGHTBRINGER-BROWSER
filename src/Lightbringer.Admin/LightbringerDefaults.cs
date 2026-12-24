@@ -7,8 +7,8 @@ namespace Lightbringer.Admin;
 /// </summary>
 public sealed class LightbringerDefaults
 {
-    public string HomepageUrl { get; set; } = "https://lightbringer.local/index.html";
-    public string DefaultSearchEngineId { get; set; } = "duckduckgo";
+    public string HomepageUrl { get; set; } = "http://127.0.0.1:8787/";
+    public string DefaultSearchEngineId { get; set; } = "lightbringer_ai";
     public string UpdateChannel { get; set; } = "Stable";
     public string DefaultTheme { get; set; } = "System";
     public string TasksFeedUrl { get; set; } = "https://raw.githubusercontent.com/Roshan8005/LIGHTBRINGER-BROWSER/main/docs/tasks-feed.json";

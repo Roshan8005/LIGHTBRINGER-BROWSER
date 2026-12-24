@@ -11,6 +11,7 @@ public sealed class SearchEngineService : ISearchEngineService
 
     private static readonly IReadOnlyList<SearchEnginePreset> Presets =
     [
+        new("lightbringer_ai", "Lightbringer AI Chat", "http://127.0.0.1:8787/?q={searchTerms}"),
         new("duckduckgo", "DuckDuckGo", "https://duckduckgo.com/?q={searchTerms}"),
         new("google", "Google", "https://www.google.com/search?q={searchTerms}"),
         new("bing", "Bing", "https://www.bing.com/search?q={searchTerms}"),
