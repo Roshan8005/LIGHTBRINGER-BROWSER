@@ -63,6 +63,13 @@ public partial class App : System.Windows.Application
         }
 
         var mainWindow = _serviceProvider.GetRequiredService<MainWindow>();
+        if (e.Args.Length > 0 &&
+            Uri.TryCreate(e.Args[0], UriKind.Absolute, out var startupUri) &&
+            (startupUri.Scheme.Equals(Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
+             startupUri.Scheme.Equals(Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+        {
+            mainWindow.InitialUri = startupUri;
+        }
         mainWindow.Show();
 
         var sp = _serviceProvider;
